@@ -1,0 +1,92 @@
+/*
+ * NEF Secrets - dungeon secret waypoints for Hypixel SkyBlock.
+ * Copyright (C) 2026 sebastianSEEB. Room data and detection from Dungeon Rooms Mod, Copyright 2021 Quantizr(_risk).
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY. See LICENSE.
+ */
+package dev.nefsecrets;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Secret waypoints in Catacombs rooms: works out which room you're in from the blocks you can see and the dungeon
+ * map, then marks its secrets (chests, items, bats, levers, stonks, superbooms…) with their order and distance.
+ * Information only: it never clicks, moves or opens anything for you.
+ */
+public final class NefSecrets implements ClientModInitializer {
+	private static volatile Screen current;
+	private static int ticks;
+
+	static boolean screenOpen() {
+		Screen s = current;
+		return s != null && !(s instanceof ChatScreen);
+	}
+
+	@Override
+	public void onInitializeClient() {
+		Thread t = new Thread(Rooms::load, "nef-secrets-load");
+		t.setDaemon(true);
+		t.start();
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			current = screen;
+			ScreenEvents.remove(screen).register(s -> {
+				if (current == s) current = null;
+			});
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			try {
+				Waypoints.tick(mc);
+				if (++ticks % 10 == 0) Scan.tick(mc);
+			} catch (RuntimeException e) {
+				System.err.println("[NEF Secrets] " + e);
+			}
+		});
+		HudHook.register("waypoints", (p, size) -> {
+			try {
+				Waypoints.paint(p, size[0], size[1]);
+			} catch (RuntimeException e) {
+				System.err.println("[NEF Secrets] draw: " + e);
+			}
+		});
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
+				LiteralArgumentBuilder.<FabricClientCommandSource>literal("nefsecrets")
+						.executes(ctx -> {
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.enabled ? "on" : "off")
+									+ " · " + (Scan.status.isEmpty() ? "not in a dungeon room" : Scan.status)
+									+ (Scan.room != null ? " (" + Scan.category + ", " + Scan.dir + ")" : "")
+									+ " · blocks seen " + Scan.blocksSeen + ", used " + Scan.blocksUsed));
+							return 1;
+						})
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on").executes(ctx -> {
+							Waypoints.enabled = true;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Waypoints on."));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off").executes(ctx -> {
+							Waypoints.enabled = false;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Waypoints off."));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("rescan").executes(ctx -> {
+							Scan.reset();
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Working out this room again."));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("reset").executes(ctx -> {
+							Waypoints.resetFound();
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] All secrets shown again."));
+							return 1;
+						}))));
+	}
+}

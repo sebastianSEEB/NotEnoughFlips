@@ -99,3 +99,7 @@ For 26.x builds, see `.github/workflows/build.yml`.
 MIT with an attribution requirement: if you use, modify or redistribute this code, credit **"Not Enough Flips by sebastianSEEB"** with a link to this repository. See [LICENSE](LICENSE).
 
 Not affiliated with Hypixel, Mojang or Microsoft.
+
+## Add-on: NEF Secrets
+
+Dungeon secret waypoints live in a separate, optional mod in [`secrets/`](secrets/README.md) (GPL-3.0, because its room data comes from Dungeon Rooms Mod). Not Enough Flips itself stays MIT.

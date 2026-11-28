@@ -1,0 +1,101 @@
+package dev.nefsecrets;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+import org.junit.jupiter.api.Test;
+
+class GridTest {
+	@Test
+	void rotationsRoundTrip() {
+		int[] corner = {-200, -168};
+		for (String d : List.of("NW", "NE", "SE", "SW")) {
+			int[] rel = Grid.toRelative(-185, 70, -150, d, corner);
+			assertArrayEquals(new int[]{-185, 70, -150}, Grid.toActual(rel[0], rel[1], rel[2], d, corner), d);
+		}
+	}
+
+	@Test
+	void shapes() {
+		List<int[]> l = List.of(new int[]{0, 0}, new int[]{20, 0}, new int[]{0, 20});
+		assertEquals("L-shape", Grid.size(l));
+		assertEquals(List.of("NE"), Grid.directions("L-shape", l), "missing south-east square: the original names this NE");
+		List<int[]> row = List.of(new int[]{0, 0}, new int[]{20, 0}, new int[]{40, 0});
+		assertEquals("1x3", Grid.size(row));
+		assertEquals(List.of("NW", "SE"), Grid.directions("1x3", row));
+		assertEquals("Puzzle", Grid.category("1x1", "purple"));
+		assertEquals("2x2", Grid.category("2x2", "brown"));
+	}
+
+	@Test
+	void corners() {
+		assertArrayEquals(new int[]{-200, -200}, Grid.nwPhysicalCorner(-190.3, -185.0));
+		assertArrayEquals(new int[]{-168, -200}, Grid.nwPhysicalCorner(-160.0, -199.0));
+		int[][] ent = {{10, 10}, {25, 10}};                                // 16 px rooms, 20 with the gap
+		assertArrayEquals(new int[]{30, 10}, Grid.nwMapCorner(new int[]{40, 18}, ent));
+		assertArrayEquals(new int[]{-136, -200}, Grid.mapToPhysical(new int[]{50, 10}, new int[]{10, 10}, new int[]{-200, -200}, ent));
+		assertTrue(Grid.doorway(-200 + 15, 70, -200 + 1));
+		assertTrue(!Grid.doorway(-200 + 15, 80, -200 + 1));
+	}
+
+	@Test
+	void secretNumbers() {
+		assertEquals(List.of(1, 2), Grid.numbers("1/2 - Entrance"));
+		assertEquals(List.of(3), Grid.numbers("3 - Chest"));
+		assertEquals(List.of(), Grid.numbers("Fairy Soul"));
+		assertEquals(9801, Grid.legacyId("mossy_stone_bricks", false));
+		assertEquals(4300, Grid.legacyId("smooth_stone_slab", true));
+		assertEquals(0, Grid.legacyId("smooth_stone_slab", false));
+	}
+
+	@Test
+	void realRoomIsRecognised() {
+		Rooms.load();
+		assertTrue(Rooms.loaded(), String.valueOf(Rooms.error));
+		Map<String, long[]> oneByOne = Rooms.FINGERPRINTS.get("1x1");
+		assertTrue(oneByOne.size() > 50);
+		String target = "Andesite-2";
+		long[] print = oneByOne.get(target);
+		int[] corner = {-200 + 30, -168};                                   // NE corner of a room at (-200, -168)
+		String dir = "NE";
+		// the blocks you'd see: every 7th fingerprint block, placed in the world for this rotation
+		List<int[]> world = new ArrayList<>();
+		for (int i = 0; i < print.length; i += 7) {
+			long k = print[i];
+			int x = (short) (k >> 48), y = (short) (k >> 32), z = (short) (k >> 16), id = (short) k;
+			int[] w = Grid.toActual(x, y, z, dir, corner);
+			world.add(new int[]{w[0], w[1], w[2], id});
+		}
+		Map<String, List<String>> possible = new java.util.LinkedHashMap<>();
+		for (String d : List.of("NW", "NE", "SE", "SW")) possible.put(d, new ArrayList<>(oneByOne.keySet()));
+		List<int[]> segs = List.of(new int[]{-200, -168});
+		for (int[] b : world) {
+			for (String d : possible.keySet()) {
+				int[] rel = Grid.toRelative(b[0], b[1], b[2], d, Grid.cornerFor(d, segs));
+				long key = Grid.key(rel[0], rel[1], rel[2], b[3]);
+				List<String> keep = new ArrayList<>();
+				for (String r : possible.get(d)) if (Arrays.binarySearch(oneByOne.get(r), key) >= 0) keep.add(r);
+				possible.put(d, keep);
+			}
+		}
+		TreeSet<String> all = new TreeSet<>();
+		possible.values().forEach(all::addAll);
+		assertEquals(List.of(target), new ArrayList<>(all));
+		assertEquals(List.of(target), possible.get("NE"), "and the right rotation");
+		assertTrue(Rooms.SECRETS.containsKey(target) || Rooms.SECRET_COUNT.getOrDefault(target, 0) == 0);
+	}
+
+	@Test
+	void waypointsHideOnceFound() {
+		Rooms.Secret s = new Rooms.Secret("1/2 - Entrance", "entrance", 0, 0, 0);
+		assertTrue(Waypoints.shown(s, java.util.Set.of(1), java.util.Set.of()));
+		assertTrue(!Waypoints.shown(s, java.util.Set.of(1, 2), java.util.Set.of()));
+	}
+}
