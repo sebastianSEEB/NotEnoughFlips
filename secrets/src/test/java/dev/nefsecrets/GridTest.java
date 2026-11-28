@@ -135,4 +135,15 @@ class GridTest {
 		assertEquals(Waypoints.Seen.STEP_DONE, Waypoints.judge("superboom", "air", "", false, null), "wall blown");
 		assertEquals(Waypoints.Seen.NOTHING, Waypoints.judge("bat", "air", "", false, null), "bats can't be told");
 	}
+
+	@Test
+	void noTntSkipsSuperboomPaths() {
+		List<Rooms.Secret> room = List.of(new Rooms.Secret("1 - Superboom", "superboom", 0, 0, 0),
+				new Rooms.Secret("1 - Chest", "chest", 0, 0, 0), new Rooms.Secret("2 - Lever", "lever", 0, 0, 0),
+				new Rooms.Secret("2 - Item", "item", 0, 0, 0));
+		java.util.Set<Integer> none = java.util.Set.of();
+		assertEquals(java.util.Set.of(1), Waypoints.needTnt(room));
+		assertEquals(0, Waypoints.next(room, none, none.isEmpty() ? java.util.Set.of() : null, none), "with TNT: the wall first");
+		assertEquals(2, Waypoints.next(room, none, java.util.Set.of(), none, Waypoints.needTnt(room)), "without: straight to secret 2's lever");
+	}
 }

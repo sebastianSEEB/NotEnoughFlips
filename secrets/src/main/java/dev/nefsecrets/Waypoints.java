@@ -19,6 +19,8 @@ final class Waypoints {
 	static boolean enabled = true;
 	/** false = only the next step (default); true = every secret in the room. */
 	static boolean showAll = false;
+	/** You carry Superboom / Infinityboom TNT (checked every second); without it, superboom paths are skipped. */
+	static volatile boolean hasTnt = true;
 	/** room instance → waypoint indexes you've walked past (path steps: levers, entrances, stonks…). */
 	private static final Map<String, Set<Integer>> passed = new HashMap<>();
 	/** room instance → spots seen solid, so a later "air" there means it was blown, mined or taken. */
@@ -64,8 +66,22 @@ final class Waypoints {
 	 * secret you haven't got, skipping steps you've already passed. -1 = nothing left in this room.
 	 */
 	static int next(List<Rooms.Secret> list, Set<Integer> foundNums, Set<String> visitedNames, Set<Integer> passedSteps) {
+		return next(list, foundNums, visitedNames, passedSteps, Set.of());
+	}
+
+	/** Pure: secret numbers whose path has a superboom wall (need TNT). */
+	static Set<Integer> needTnt(List<Rooms.Secret> list) {
+		Set<Integer> out = new HashSet<>();
+		for (Rooms.Secret s : list) if (s.category().equals("superboom")) out.addAll(Grid.numbers(s.name()));
+		return out;
+	}
+
+	/** As above, leaving out the secrets in skip (e.g. the ones you'd need TNT for). */
+	static int next(List<Rooms.Secret> list, Set<Integer> foundNums, Set<String> visitedNames, Set<Integer> passedSteps,
+			Set<Integer> skip) {
 		int target = Integer.MAX_VALUE;
-		for (Rooms.Secret s : list) for (int n : Grid.numbers(s.name())) if (!foundNums.contains(n)) target = Math.min(target, n);
+		for (Rooms.Secret s : list)
+			for (int n : Grid.numbers(s.name())) if (!foundNums.contains(n) && !skip.contains(n)) target = Math.min(target, n);
 		if (target != Integer.MAX_VALUE) {
 			int last = -1;
 			for (int i = 0; i < list.size(); i++) {
@@ -94,6 +110,7 @@ final class Waypoints {
 		Set<Integer> all = new HashSet<>();
 		for (Rooms.Secret s : list) all.addAll(Grid.numbers(s.name()));
 		all.removeAll(f);
+		if (!hasTnt) all.removeAll(needTnt(list));
 		return all.size();
 	}
 
@@ -105,8 +122,20 @@ final class Waypoints {
 	}
 
 	/** Every tick: remember the camera, tick off secrets you're standing at. */
+	private static int tntTick;
+
 	static void tick(Minecraft mc) {
 		if (mc.player == null) return;
+		if (++tntTick % 20 == 0) {                                              // carrying any boom TNT?
+			boolean tnt = false;
+			for (int i = 0; i < 36 && !tnt; i++) {
+				var st = mc.player.getInventory().getItem(i);
+				if (st == null || st.isEmpty()) continue;
+				String nm = st.getHoverName().getString();
+				tnt = nm.contains("Superboom TNT") || nm.contains("Infinityboom TNT");
+			}
+			hasTnt = tnt;
+		}
 		prevEye = eye;
 		eye = new double[]{mc.player.getX(), mc.player.getEyeY(), mc.player.getZ()};
 		tickAt = System.currentTimeMillis();
@@ -207,8 +236,16 @@ final class Waypoints {
 		String head;
 		if (!enabled) head = "Secrets off (/nefsecrets on)";
 		else if (sPlus) head = "Secrets " + pct + " ✔ enough for S+";
-		else head = "Secrets" + (pct.isEmpty() ? "" : " " + pct) + " · " + status
-				+ (list != null && dir != null ? " · " + left() + " left" : "");
+		else {
+			Set<Integer> tnt = !hasTnt && list != null ? needTnt(list) : Set.of();
+			if (!tnt.isEmpty() && dir != null) {
+				Set<Integer> rest = new HashSet<>(tnt);
+				rest.removeAll(found.getOrDefault(instance(), Set.of()));
+				tnt = rest;
+			}
+			head = "Secrets" + (pct.isEmpty() ? "" : " " + pct) + " · " + status
+					+ (list != null && dir != null ? " · " + left() + " left" + (tnt.isEmpty() ? "" : " (+" + tnt.size() + " need TNT)") : "");
+		}
 		int tw = mc.font.width(head);
 		int y0 = 112;
 		p.fill(2, y0 - 2, 2 + tw + 6, y0 + 10, 0xB0000000);
@@ -228,11 +265,18 @@ final class Waypoints {
 		String key = instance();
 		Set<Integer> f = found.getOrDefault(key, Set.of());
 		Set<String> v = visited.getOrDefault(key, Set.of());
+		Set<Integer> skip = hasTnt ? Set.of() : needTnt(list);
 		if (showAll) {
-			for (int i = 0; i < list.size(); i++) if (shown(list.get(i), f, v)) marker(p, mc, list.get(i), dir, corner, cam, yaw, pitch, fov, w, h, false);
+			for (int i = 0; i < list.size(); i++) {
+				Rooms.Secret s = list.get(i);
+				if (!shown(s, f, v)) continue;
+				if (!hasTnt && (s.category().equals("superboom") || !java.util.Collections.disjoint(Grid.numbers(s.name()), skip)
+						&& skip.containsAll(Grid.numbers(s.name())))) continue;
+				marker(p, mc, s, dir, corner, cam, yaw, pitch, fov, w, h, false);
+			}
 			return;
 		}
-		int n = next(list, f, v, passed.getOrDefault(key, Set.of()));
+		int n = next(list, f, v, passed.getOrDefault(key, Set.of()), skip);
 		if (n >= 0) marker(p, mc, list.get(n), dir, corner, cam, yaw, pitch, fov, w, h, true);
 	}
 

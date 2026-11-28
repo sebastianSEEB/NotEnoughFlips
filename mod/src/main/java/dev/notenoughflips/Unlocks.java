@@ -45,6 +45,11 @@ final class Unlocks {
 		return stamp;
 	}
 
+	/** Something else about your recipes changed (RecipeBook): redo the unlock marks. */
+	static void bump() {
+		stamp++;
+	}
+
 	/** "yes" (you have it, or it needs nothing), "no", or "maybe" (can't check it). */
 	static String status(String req) {
 		Boolean ok = meets(req);

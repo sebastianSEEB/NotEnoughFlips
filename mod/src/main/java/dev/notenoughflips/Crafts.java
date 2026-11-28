@@ -336,13 +336,13 @@ final class Crafts {
 				JsonObject o = mine.isEmpty() ? null : evaluateOwned(r, p);
 				if (o != null && (bestNow == null || o.get("total").getAsDouble() > bestNow.get("total").getAsDouble())) bestNow = o;
 			}
-			if (bestNow != null && !Boolean.FALSE.equals(Unlocks.meets(HudFormatter.str(bestNow, "requires")))) now.add(bestNow);
+			if (bestNow != null && !"no".equals(RecipeBook.status(HudFormatter.str(bestNow, "item"), HudFormatter.str(bestNow, "requires")))) now.add(bestNow);
 			// the best recipe you have for this item; only if you have none, the best one overall
 			JsonObject best = null, bestMine = null;
 			for (Recipe r : rs) {
 				JsonObject o = evaluate(r, p, memo, budget);
 				if (o == null) continue;
-				o.addProperty("unlocked", Unlocks.status(HudFormatter.str(o, "requires")));
+				o.addProperty("unlocked", RecipeBook.status(HudFormatter.str(o, "item"), HudFormatter.str(o, "requires")));
 				if (best == null || o.get("profit_per_day").getAsDouble() > best.get("profit_per_day").getAsDouble()) best = o;
 				if ("yes".equals(HudFormatter.str(o, "unlocked"))
 						&& (bestMine == null || o.get("profit_per_day").getAsDouble() > bestMine.get("profit_per_day").getAsDouble())) bestMine = o;

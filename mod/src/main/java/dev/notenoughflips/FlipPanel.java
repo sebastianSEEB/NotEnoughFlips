@@ -583,7 +583,7 @@ final class FlipPanel {
 	static String unlocked(JsonObject r) {
 		int st = Unlocks.stamp();
 		if (r.has("unlocked_at") && r.get("unlocked_at").getAsInt() == st && r.has("unlocked")) return FcfPanel.str(r, "unlocked");
-		String un = Unlocks.status(FcfPanel.str(r, "requires"));
+		String un = RecipeBook.status(FcfPanel.str(r, "item"), FcfPanel.str(r, "requires"));
 		r.addProperty("unlocked", un);
 		r.addProperty("unlocked_at", st);
 		return un;

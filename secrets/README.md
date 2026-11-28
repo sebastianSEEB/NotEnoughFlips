@@ -11,6 +11,9 @@ Secrets your teammates get are ticked off for you too, from what your game can s
 a wither essence skull or a ground item that's gone, a flipped lever, a blown superboom wall. (Bats fly off, so
 those only tick off when you get them.)
 
+If you're not carrying Superboom or Infinityboom TNT, secrets behind a superboom wall are skipped; the status
+line says how many ("+2 need TNT").
+
 It only shows information. It never clicks, moves, mines or opens anything for you.
 
 **Grey area:** Hypixel hasn't officially approved or banned secret waypoints. Many players use them, but that's
