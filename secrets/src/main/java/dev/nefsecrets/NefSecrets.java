@@ -47,6 +47,7 @@ public final class NefSecrets implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			try {
 				Waypoints.tick(mc);
+				Puzzles.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -58,6 +59,9 @@ public final class NefSecrets implements ClientModInitializer {
 			} catch (RuntimeException e) {
 				System.err.println("[NEF Secrets] " + e);
 			}
+		});
+		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
+			if (!overlay) Puzzles.onChat(msg);
 		});
 		HudHook.register("waypoints", (p, size) -> {
 			try {
@@ -90,6 +94,11 @@ public final class NefSecrets implements ClientModInitializer {
 							Waypoints.showAll = !Waypoints.showAll;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.showAll
 									? "Showing every secret in the room." : "Showing only where to go next.")));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("puzzles").executes(ctx -> {
+							Puzzles.enabled = !Puzzles.enabled;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Puzzle helpers " + (Puzzles.enabled ? "on." : "off.")));
 							return 1;
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("rescan").executes(ctx -> {

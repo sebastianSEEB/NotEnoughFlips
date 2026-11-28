@@ -213,14 +213,21 @@ final class Waypoints {
 		int y0 = 112;
 		p.fill(2, y0 - 2, 2 + tw + 6, y0 + 10, 0xB0000000);
 		p.text(head, 5, y0, sPlus ? 0xFF55FF55 : 0xFF55FFFF);
+		double[] cam = camera(mc);
+		double yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
+		double fov = mc.options.fov().get();
+		String puzzle = Puzzles.status();
+		if (puzzle != null) {                                                   // puzzle rooms: their own line and markers
+			int pw = mc.font.width(puzzle);
+			p.fill(2, y0 + 10, 2 + pw + 6, y0 + 22, 0xB0000000);
+			p.text(puzzle, 5, y0 + 12, 0xFFFFAA00);
+		}
+		Puzzles.paint(p, mc, cam, yaw, pitch, fov, w, h);
 		if (!enabled || (sPlus && !showAll) || list == null || dir == null || corner == null) return;
 
 		String key = instance();
 		Set<Integer> f = found.getOrDefault(key, Set.of());
 		Set<String> v = visited.getOrDefault(key, Set.of());
-		double[] cam = camera(mc);
-		double yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
-		double fov = mc.options.fov().get();
 		if (showAll) {
 			for (int i = 0; i < list.size(); i++) if (shown(list.get(i), f, v)) marker(p, mc, list.get(i), dir, corner, cam, yaw, pitch, fov, w, h, false);
 			return;

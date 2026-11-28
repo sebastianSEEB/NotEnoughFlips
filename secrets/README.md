@@ -16,11 +16,21 @@ It only shows information. It never clicks, moves, mines or opens anything for y
 **Grey area:** Hypixel hasn't officially approved or banned secret waypoints. Many players use them, but that's
 why they live in this separate mod: install it only if you're comfortable with that.
 
+## Puzzle rooms
+
+- Teleport Maze: pads you've used, and the pads they sent you to, turn red; once only one pad is left it's
+  marked green ("Teleport here").
+- Three Weirdos: when the truthful NPC speaks, a chat line says whose chest to open and the chest is marked.
+- Higher or Lower: marks which blaze to shoot next (1) and after (2), from their health.
+
+The rules follow Skyblocker's solvers (LGPL-3.0); the code is NEF's own.
+
 ## Commands
 
 - `/nefsecrets` - status: which room it thinks you're in, rotation, blocks used
 - `/nefsecrets off` / `on` - hide or show the waypoints
 - `/nefsecrets all` - toggle between the next step only and every secret in the room
+- `/nefsecrets puzzles` - puzzle helpers on/off
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 

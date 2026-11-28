@@ -46,6 +46,11 @@ final class Scan {
 	private static long retryAt;
 	static int blocksSeen, blocksUsed;
 
+	/** The current room's 32×32 segments (NW world corners), or null. */
+	static List<int[]> segments() {
+		return physSegs;
+	}
+
 	static void reset() {
 		physSegs = null;
 		possible = null;
