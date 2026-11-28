@@ -47,7 +47,10 @@ public final class NefSecrets implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			try {
 				Waypoints.tick(mc);
-				if (++ticks % 10 == 0) Scan.tick(mc);
+				if (++ticks % 10 == 0) {
+					Scan.tick(mc);
+					Waypoints.observe(mc);                                     // what teammates already got
+				}
 				if (ticks % 20 == 0) {
 					if (!Scan.inDungeon) Progress.reset();
 					else Progress.tick(mc);

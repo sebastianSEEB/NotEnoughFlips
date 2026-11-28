@@ -122,4 +122,17 @@ class GridTest {
 		assertEquals("F7", Progress.parseFloor(" ⏣ The Catacombs (F7)"));
 		assertEquals("M3", Progress.parseFloor("The Catacombs (M3)"));
 	}
+
+	@Test
+	void teammatesFinds() {
+		assertEquals(Waypoints.Seen.TAKEN, Waypoints.judge("chest", "chest", "", true, null), "lid open");
+		assertEquals(Waypoints.Seen.NOTHING, Waypoints.judge("chest", "chest", "", false, null));
+		assertEquals(Waypoints.Seen.TAKEN, Waypoints.judge("wither", "air", "", false, null), "skull gone");
+		assertEquals(Waypoints.Seen.NOTHING, Waypoints.judge("wither", "unknown", "", false, null), "never saw it there");
+		assertEquals(Waypoints.Seen.TAKEN, Waypoints.judge("item", "air", "", false, false), "item picked up");
+		assertEquals(Waypoints.Seen.NOTHING, Waypoints.judge("item", "air", "", false, null), "too far to tell");
+		assertEquals(Waypoints.Seen.STEP_DONE, Waypoints.judge("lever", "lever", "Block{minecraft:lever}[face=wall,facing=north,powered=true]", false, null));
+		assertEquals(Waypoints.Seen.STEP_DONE, Waypoints.judge("superboom", "air", "", false, null), "wall blown");
+		assertEquals(Waypoints.Seen.NOTHING, Waypoints.judge("bat", "air", "", false, null), "bats can't be told");
+	}
 }

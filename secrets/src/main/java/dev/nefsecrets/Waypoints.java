@@ -21,6 +21,8 @@ final class Waypoints {
 	static boolean showAll = false;
 	/** room instance → waypoint indexes you've walked past (path steps: levers, entrances, stonks…). */
 	private static final Map<String, Set<Integer>> passed = new HashMap<>();
+	/** room instance → spots seen solid, so a later "air" there means it was blown, mined or taken. */
+	private static final Map<String, Set<Integer>> solid = new HashMap<>();
 	/** room instance ("name@x,z") → secret numbers you've reached. */
 	private static final Map<String, Set<Integer>> found = new HashMap<>();
 	private static final Map<String, Set<String>> visited = new HashMap<>();   // un-numbered ones (fairy souls)
@@ -99,6 +101,7 @@ final class Waypoints {
 		found.clear();
 		visited.clear();
 		passed.clear();
+		solid.clear();
 	}
 
 	/** Every tick: remember the camera, tick off secrets you're standing at. */
@@ -124,6 +127,70 @@ final class Waypoints {
 			List<Integer> nums = Grid.numbers(s.name());
 			if (nums.isEmpty()) visited.computeIfAbsent(key, k -> new HashSet<>()).add(s.name());
 			else found.computeIfAbsent(key, k -> new HashSet<>()).addAll(nums);
+		}
+	}
+
+	/** What the world shows about a secret: someone else may have got it. */
+	enum Seen { NOTHING, TAKEN, STEP_DONE }
+
+	/**
+	 * Pure: how a secret looks now → whether it's been taken (or its path step done) by anyone.
+	 * @param block   modern block name at the spot ("chest", "lever", "air"…)
+	 * @param state   block state text (for "powered=true")
+	 * @param lidOpen a chest lid is open right now
+	 * @param itemNear an item is lying there (null = too far away to tell)
+	 */
+	static Seen judge(String category, String block, String state, boolean lidOpen, Boolean itemNear) {
+		return switch (category) {
+			case "chest" -> lidOpen ? Seen.TAKEN : Seen.NOTHING;
+			case "wither" -> block.equals("air") ? Seen.TAKEN : Seen.NOTHING;
+			case "item" -> Boolean.FALSE.equals(itemNear) ? Seen.TAKEN : Seen.NOTHING;
+			case "lever" -> block.equals("lever") && state.contains("powered=true") ? Seen.STEP_DONE : Seen.NOTHING;
+			case "superboom", "stonk" -> block.equals("air") ? Seen.STEP_DONE : Seen.NOTHING;
+			default -> Seen.NOTHING;                                            // bats fly off; entrances don't change
+		};
+	}
+
+	/** Every half second: ticks off what teammates have already got in this room. */
+	static void observe(Minecraft mc) {
+		if (mc.player == null || mc.level == null) return;
+		String room = Scan.room, dir = Scan.dir;
+		int[] corner = Scan.corner;
+		if (room == null || dir == null || corner == null) return;
+		List<Rooms.Secret> list = Rooms.SECRETS.get(room);
+		if (list == null) return;
+		String key = instance();
+		for (int i = 0; i < list.size(); i++) {
+			Rooms.Secret s = list.get(i);
+			int[] w = Grid.toActual(s.x(), s.y(), s.z(), dir, corner);
+			net.minecraft.core.BlockPos bp = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
+			if (!mc.level.hasChunkAt(bp)) continue;
+			var st = mc.level.getBlockState(bp);
+			String id = st.getBlock().getDescriptionId();
+			String name = id.substring(id.lastIndexOf('.') + 1);
+			Set<Integer> sol = solid.computeIfAbsent(key, k -> new HashSet<>());
+			if (st.isAir()) name = sol.contains(i) ? "air" : "unknown";      // only counts if it was there before
+			else sol.add(i);
+			boolean lid = false;
+			if (s.category().equals("chest") && mc.level.getBlockEntity(bp) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c)
+				lid = c.getOpenNess(1f) > 0.05f;
+			Boolean item = null;
+			if (s.category().equals("item")) {
+				double dx = w[0] + 0.5 - mc.player.getX(), dz = w[2] + 0.5 - mc.player.getZ();
+				if (dx * dx + dz * dz < 20 * 20) {                              // close enough that the game shows items
+					var box = new net.minecraft.world.phys.AABB(w[0] - 1.5, w[1] - 1.5, w[2] - 1.5, w[0] + 2.5, w[1] + 2.5, w[2] + 2.5);
+					item = !mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).isEmpty();
+				}
+			}
+			switch (judge(s.category(), name, st.toString(), lid, item)) {
+				case TAKEN -> {
+					List<Integer> nums = Grid.numbers(s.name());
+					if (nums.isEmpty()) visited.computeIfAbsent(key, k -> new HashSet<>()).add(s.name());
+					else found.computeIfAbsent(key, k -> new HashSet<>()).addAll(nums);
+				}
+				case STEP_DONE -> passed.computeIfAbsent(key, k -> new HashSet<>()).add(i);
+				default -> {}
+			}
 		}
 	}
 

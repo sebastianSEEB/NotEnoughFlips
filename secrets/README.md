@@ -7,6 +7,10 @@ that leads to it, then the chest/item/bat itself). When you're not facing it, th
 your screen with an arrow. It reads "Secrets Found" from the tab list and stops once you have enough for S+ on
 your floor (F1 30%, F2 40%, F3 50%, F4 60%, F5 70%, F6 85%, F7 and Master floors 100%).
 
+Secrets your teammates get are ticked off for you too, from what your game can see change: an opened chest lid,
+a wither essence skull or a ground item that's gone, a flipped lever, a blown superboom wall. (Bats fly off, so
+those only tick off when you get them.)
+
 It only shows information. It never clicks, moves, mines or opens anything for you.
 
 **Grey area:** Hypixel hasn't officially approved or banned secret waypoints. Many players use them, but that's
