@@ -17,6 +17,10 @@ final class Waypoints {
 	private Waypoints() {}
 
 	static boolean enabled = true;
+	/** false = only the next step (default); true = every secret in the room. */
+	static boolean showAll = false;
+	/** room instance → waypoint indexes you've walked past (path steps: levers, entrances, stonks…). */
+	private static final Map<String, Set<Integer>> passed = new HashMap<>();
 	/** room instance ("name@x,z") → secret numbers you've reached. */
 	private static final Map<String, Set<Integer>> found = new HashMap<>();
 	private static final Map<String, Set<String>> visited = new HashMap<>();   // un-numbered ones (fairy souls)
@@ -53,6 +57,29 @@ final class Waypoints {
 		return !foundNums.containsAll(nums);
 	}
 
+	/**
+	 * Pure: index of the one waypoint to show: the first step (in the data's order) towards the lowest-numbered
+	 * secret you haven't got, skipping steps you've already passed. -1 = nothing left in this room.
+	 */
+	static int next(List<Rooms.Secret> list, Set<Integer> foundNums, Set<String> visitedNames, Set<Integer> passedSteps) {
+		int target = Integer.MAX_VALUE;
+		for (Rooms.Secret s : list) for (int n : Grid.numbers(s.name())) if (!foundNums.contains(n)) target = Math.min(target, n);
+		if (target != Integer.MAX_VALUE) {
+			int last = -1;
+			for (int i = 0; i < list.size(); i++) {
+				if (!Grid.numbers(list.get(i).name()).contains(target)) continue;
+				last = i;
+				if (!passedSteps.contains(i)) return i;
+			}
+			return last;                                                        // all steps passed: keep the secret itself
+		}
+		for (int i = 0; i < list.size(); i++) {                                 // un-numbered extras (a fairy soul)
+			Rooms.Secret s = list.get(i);
+			if (Grid.numbers(s.name()).isEmpty() && pickup(s.category()) && !visitedNames.contains(s.name())) return i;
+		}
+		return -1;
+	}
+
 	private static String instance() {
 		int[] c = Scan.corner;
 		return Scan.room + "@" + (c == null ? "?" : c[0] + "," + c[1]);
@@ -71,6 +98,7 @@ final class Waypoints {
 	static void resetFound() {
 		found.clear();
 		visited.clear();
+		passed.clear();
 	}
 
 	/** Every tick: remember the camera, tick off secrets you're standing at. */
@@ -86,11 +114,13 @@ final class Waypoints {
 		List<Rooms.Secret> list = Rooms.SECRETS.get(room);
 		if (list == null) return;
 		String key = instance();
-		for (Rooms.Secret s : list) {
-			if (!pickup(s.category())) continue;
+		for (int i = 0; i < list.size(); i++) {
+			Rooms.Secret s = list.get(i);
 			int[] w = Grid.toActual(s.x(), s.y(), s.z(), dir, corner);
 			double dx = w[0] + 0.5 - mc.player.getX(), dy = w[1] + 0.5 - mc.player.getY(), dz = w[2] + 0.5 - mc.player.getZ();
 			if (dx * dx + dy * dy + dz * dz > 2.5 * 2.5) continue;
+			passed.computeIfAbsent(key, k -> new HashSet<>()).add(i);
+			if (!pickup(s.category())) continue;
 			List<Integer> nums = Grid.numbers(s.name());
 			if (nums.isEmpty()) visited.computeIfAbsent(key, k -> new HashSet<>()).add(s.name());
 			else found.computeIfAbsent(key, k -> new HashSet<>()).addAll(nums);
@@ -105,13 +135,18 @@ final class Waypoints {
 		String room = Scan.room, dir = Scan.dir;
 		int[] corner = Scan.corner;
 		List<Rooms.Secret> list = room == null ? null : Rooms.SECRETS.get(room);
-		String head = "Secrets: " + status + (list != null && dir != null ? " · " + left() + " left" : "");
+		String pct = Progress.summary();
+		boolean sPlus = Progress.done();
+		String head;
 		if (!enabled) head = "Secrets off (/nefsecrets on)";
+		else if (sPlus) head = "Secrets " + pct + " ✔ enough for S+";
+		else head = "Secrets" + (pct.isEmpty() ? "" : " " + pct) + " · " + status
+				+ (list != null && dir != null ? " · " + left() + " left" : "");
 		int tw = mc.font.width(head);
 		int y0 = 112;
 		p.fill(2, y0 - 2, 2 + tw + 6, y0 + 10, 0xB0000000);
-		p.text(head, 5, y0, 0xFF55FFFF);
-		if (!enabled || list == null || dir == null || corner == null) return;
+		p.text(head, 5, y0, sPlus ? 0xFF55FF55 : 0xFF55FFFF);
+		if (!enabled || (sPlus && !showAll) || list == null || dir == null || corner == null) return;
 
 		String key = instance();
 		Set<Integer> f = found.getOrDefault(key, Set.of());
@@ -119,22 +154,59 @@ final class Waypoints {
 		double[] cam = camera(mc);
 		double yaw = mc.player.getYRot(), pitch = mc.player.getXRot();
 		double fov = mc.options.fov().get();
-		for (Rooms.Secret s : list) {
-			if (!shown(s, f, v)) continue;
-			int[] wp = Grid.toActual(s.x(), s.y(), s.z(), dir, corner);
-			double[] sp = project(cam, yaw, pitch, fov, w, h, wp[0] + 0.5, wp[1] + 0.5, wp[2] + 0.5);
-			if (sp[2] <= 0.05 || sp[0] < 0 || sp[0] > w || sp[1] < 0 || sp[1] > h) continue;
-			double dx = wp[0] + 0.5 - cam[0], dy = wp[1] + 0.5 - cam[1], dz = wp[2] + 0.5 - cam[2];
-			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			int x = (int) sp[0], y = (int) sp[1], col = color(s.category());
-			int r = dist < 16 ? 4 : 3;
-			p.fill(x - r - 1, y - r - 1, x + r + 1, y + r + 1, 0xC0000000);
-			p.fill(x - r, y - r, x + r, y + r, col);
-			String t = s.name() + " " + Math.round(dist) + "m";
-			int lw = mc.font.width(t);
-			p.fill(x - lw / 2 - 2, y + r + 2, x + lw / 2 + 2, y + r + 12, 0xC0000000);
-			p.text(t, x - lw / 2, y + r + 3, col);
+		if (showAll) {
+			for (int i = 0; i < list.size(); i++) if (shown(list.get(i), f, v)) marker(p, mc, list.get(i), dir, corner, cam, yaw, pitch, fov, w, h, false);
+			return;
 		}
+		int n = next(list, f, v, passed.getOrDefault(key, Set.of()));
+		if (n >= 0) marker(p, mc, list.get(n), dir, corner, cam, yaw, pitch, fov, w, h, true);
+	}
+
+	/** One waypoint; the "next" one stays on screen, pinned to the edge with an arrow when you're not facing it. */
+	private static void marker(Paint p, Minecraft mc, Rooms.Secret s, String dir, int[] corner, double[] cam, double yaw,
+			double pitch, double fov, int w, int h, boolean pin) {
+		int[] wp = Grid.toActual(s.x(), s.y(), s.z(), dir, corner);
+		double px = wp[0] + 0.5, py = wp[1] + 0.5, pz = wp[2] + 0.5;
+		double[] sp = project(cam, yaw, pitch, fov, w, h, px, py, pz);
+		boolean on = sp[2] > 0.05 && sp[0] >= 0 && sp[0] <= w && sp[1] >= 0 && sp[1] <= h;
+		if (!on && !pin) return;
+		double dx = px - cam[0], dy = py - cam[1], dz = pz - cam[2];
+		double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		int col = color(s.category());
+		String t = s.name() + " " + Math.round(dist) + "m" + (dy > 3 ? " ↑" : dy < -3 ? " ↓" : "");
+		int x, y;
+		if (on) {
+			x = (int) sp[0];
+			y = (int) sp[1];
+		} else {                                                                // off screen: point to it from the edge
+			double[] d = direction(cam, yaw, pitch, px, py, pz);
+			double len = Math.max(1e-6, Math.hypot(d[0], d[1]));
+			double ex = d[0] / len, ey = d[1] / len;
+			double sc = Math.min((w / 2.0 - 30) / Math.max(1e-6, Math.abs(ex)), (h / 2.0 - 24) / Math.max(1e-6, Math.abs(ey)));
+			x = (int) (w / 2.0 + ex * sc);
+			y = (int) (h / 2.0 + ey * sc);
+			t = (Math.abs(ex) > Math.abs(ey) ? (ex > 0 ? "→ " : "← ") : (ey > 0 ? "↓ " : "↑ ")) + t;
+		}
+		int r = 4;
+		p.fill(x - r - 1, y - r - 1, x + r + 1, y + r + 1, 0xC0000000);
+		p.fill(x - r, y - r, x + r, y + r, col);
+		int lw = mc.font.width(t);
+		int lx = Math.max(2, Math.min(w - lw - 2, x - lw / 2));
+		p.fill(lx - 2, y + r + 2, lx + lw + 2, y + r + 12, 0xC0000000);
+		p.text(t, lx, y + r + 3, col);
+	}
+
+	/** Screen-space direction {right, down} to a point, also when it's behind you. */
+	private static double[] direction(double[] cam, double yaw, double pitch, double px, double py, double pz) {
+		double ya = Math.toRadians(yaw), pa = Math.toRadians(pitch);
+		double fx = -Math.sin(ya) * Math.cos(pa), fy = -Math.sin(pa), fz = Math.cos(ya) * Math.cos(pa);
+		double rx = -Math.cos(ya), rz = -Math.sin(ya);
+		double ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+		double dx = px - cam[0], dy = py - cam[1], dz = pz - cam[2];
+		double sx = dx * rx + dz * rz, sy = dx * ux + dy * uy + dz * uz;
+		double depth = dx * fx + dy * fy + dz * fz;
+		if (depth < 0 && Math.abs(sx) < 1e-3) sx = 1;                       // straight behind: say "turn right"
+		return new double[]{sx, -sy};
 	}
 
 	private static double[] camera(Minecraft mc) {

@@ -98,4 +98,28 @@ class GridTest {
 		assertTrue(Waypoints.shown(s, java.util.Set.of(1), java.util.Set.of()));
 		assertTrue(!Waypoints.shown(s, java.util.Set.of(1, 2), java.util.Set.of()));
 	}
+
+	@Test
+	void nextStepWalksThePath() {
+		List<Rooms.Secret> room = List.of(new Rooms.Secret("1 - Lever", "lever", 0, 0, 0),
+				new Rooms.Secret("1/2 - Entrance", "entrance", 0, 0, 0), new Rooms.Secret("1 - Chest", "chest", 0, 0, 0),
+				new Rooms.Secret("2 - Chest", "chest", 0, 0, 0));
+		java.util.Set<Integer> none = java.util.Set.of();
+		assertEquals(0, Waypoints.next(room, none, java.util.Set.of(), none), "start with the lever");
+		assertEquals(1, Waypoints.next(room, none, java.util.Set.of(), java.util.Set.of(0)), "then the entrance");
+		assertEquals(2, Waypoints.next(room, none, java.util.Set.of(), java.util.Set.of(0, 1)), "then secret 1");
+		assertEquals(2, Waypoints.next(room, none, java.util.Set.of(), java.util.Set.of(0, 1, 2)), "kept until it's found");
+		assertEquals(1, Waypoints.next(room, java.util.Set.of(1), java.util.Set.of(), none), "secret 2 starts at the shared entrance");
+		assertEquals(-1, Waypoints.next(room, java.util.Set.of(1, 2), java.util.Set.of(), none), "room done");
+	}
+
+	@Test
+	void sPlusThreshold() {
+		assertEquals(60.0, Progress.required("F4"), 0.0);
+		assertEquals(100.0, Progress.required("M3"), 0.0);
+		assertEquals(63.6, Progress.parsePercent(" Secrets Found: 63.6%"), 1e-9);
+		assertEquals(null, Progress.parsePercent("Secrets Found: 12"));
+		assertEquals("F7", Progress.parseFloor(" ⏣ The Catacombs (F7)"));
+		assertEquals("M3", Progress.parseFloor("The Catacombs (M3)"));
+	}
 }

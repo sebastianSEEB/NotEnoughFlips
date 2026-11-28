@@ -48,6 +48,10 @@ public final class NefSecrets implements ClientModInitializer {
 			try {
 				Waypoints.tick(mc);
 				if (++ticks % 10 == 0) Scan.tick(mc);
+				if (ticks % 20 == 0) {
+					if (!Scan.inDungeon) Progress.reset();
+					else Progress.tick(mc);
+				}
 			} catch (RuntimeException e) {
 				System.err.println("[NEF Secrets] " + e);
 			}
@@ -65,7 +69,8 @@ public final class NefSecrets implements ClientModInitializer {
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.enabled ? "on" : "off")
 									+ " · " + (Scan.status.isEmpty() ? "not in a dungeon room" : Scan.status)
 									+ (Scan.room != null ? " (" + Scan.category + ", " + Scan.dir + ")" : "")
-									+ " · blocks seen " + Scan.blocksSeen + ", used " + Scan.blocksUsed));
+									+ " · blocks seen " + Scan.blocksSeen + ", used " + Scan.blocksUsed
+									+ (Progress.percent >= 0 ? " · secrets " + Progress.summary() + " (" + Progress.floor + ")" : "")));
 							return 1;
 						})
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on").executes(ctx -> {
@@ -76,6 +81,12 @@ public final class NefSecrets implements ClientModInitializer {
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off").executes(ctx -> {
 							Waypoints.enabled = false;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Waypoints off."));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("all").executes(ctx -> {
+							Waypoints.showAll = !Waypoints.showAll;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.showAll
+									? "Showing every secret in the room." : "Showing only where to go next.")));
 							return 1;
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("rescan").executes(ctx -> {

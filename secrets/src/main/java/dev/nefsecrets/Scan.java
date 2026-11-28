@@ -35,6 +35,7 @@ final class Scan {
 	private Scan() {}
 
 	static volatile String status = "";
+	static volatile boolean inDungeon;   // the Magical Map is in your hotbar
 	static volatile String room;          // identified room name
 	static volatile String dir;           // its rotation
 	static volatile int[] corner;         // its corner for that rotation
@@ -84,8 +85,10 @@ final class Scan {
 		if (st == null || st.isEmpty() || !(st.getItem() instanceof MapItem) || !st.getHoverName().getString().contains("Magical Map")) {
 			if (physSegs != null || !status.isEmpty()) reset();
 			status = "";
+			inDungeon = false;
 			return;                                                         // not in a dungeon (or in the boss room)
 		}
+		inDungeon = true;
 		MapItemSavedData d = MapItem.getSavedData(st, mc.level);
 		if (d == null) return;
 		byte[] map = d.colors;

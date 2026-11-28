@@ -2,8 +2,10 @@
 
 Dungeon secret waypoints for Hypixel SkyBlock's Catacombs, as a small add-on next to
 [Not Enough Flips](../README.md). It works out which room you're in from the dungeon map and the blocks you can
-see, then marks that room's secrets on screen in order: chests, items, bats, wither essence, levers, and the
-stonks/superbooms/entrances that lead to them. A secret ticks off once you reach it.
+see, then shows one marker: the next step towards the next secret in that room (a lever, the stonk or superboom
+that leads to it, then the chest/item/bat itself). When you're not facing it, the marker sits at the edge of
+your screen with an arrow. It reads "Secrets Found" from the tab list and stops once you have enough for S+ on
+your floor (F1 30%, F2 40%, F3 50%, F4 60%, F5 70%, F6 85%, F7 and Master floors 100%).
 
 It only shows information. It never clicks, moves, mines or opens anything for you.
 
@@ -14,6 +16,7 @@ why they live in this separate mod: install it only if you're comfortable with t
 
 - `/nefsecrets` - status: which room it thinks you're in, rotation, blocks used
 - `/nefsecrets off` / `on` - hide or show the waypoints
+- `/nefsecrets all` - toggle between the next step only and every secret in the room
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 
