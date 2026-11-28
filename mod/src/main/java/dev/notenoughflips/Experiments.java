@@ -1,0 +1,317 @@
+package dev.notenoughflips;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
+
+/**
+ * Experimentation Table helpers: they show what to click, you click it. Hypixel allows solvers that only highlight;
+ * nothing here clicks for you.
+ * <ul>
+ * <li>Chronomatron: remembers the order the colours flash; on your turn the next colour is outlined green (with a 1)
+ * and the one after yellow (2).</li>
+ * <li>Ultrasequencer: remembers the numbers before they're hidden; on your turn every square shows its number, the
+ * next one green, the one after yellow.</li>
+ * <li>Superpairs: remembers every tile you've turned over and shows it after it flips back; matching pairs get the
+ * same number and colour, powerups are pink.</li>
+ * </ul>
+ */
+final class Experiments {
+	private Experiments() {}
+
+	enum Game { NONE, CHRONO, ULTRA, SUPER }
+
+	private static NefConfig cfg;
+
+	static void init(NefConfig config) {
+		cfg = config;
+	}
+
+	static Game game(String title) {
+		if (title.startsWith("Chronomatron (")) return Game.CHRONO;
+		if (title.startsWith("Ultrasequencer (")) return Game.ULTRA;
+		if (title.startsWith("Superpairs (")) return Game.SUPER;
+		return Game.NONE;
+	}
+
+	// ---- Chronomatron: pure tracker ----
+
+	/** Feeds what's lit each frame; builds the sequence while you watch and walks it while you click. */
+	static final class Chrono {
+		final List<Set<Integer>> seq = new ArrayList<>();
+		int done;                                    // steps you've clicked this round
+		private Set<Integer> lit = Set.of();
+		private boolean watching = true;
+
+		/** Every frame while it's showing: the slots lit right now (empty between flashes). */
+		void watch(Set<Integer> nowLit) {
+			if (!watching) {                          // a new round: it replays the whole sequence
+				watching = true;
+				seq.clear();
+				done = 0;
+			}
+			if (!nowLit.isEmpty() && !nowLit.equals(lit)) seq.add(new TreeSet<>(nowLit));
+			lit = nowLit;
+		}
+
+		void yourTurn() {
+			watching = false;
+			lit = Set.of();
+		}
+
+		/** You clicked a slot on your turn. */
+		void clicked(int slot) {
+			if (!watching && done < seq.size() && seq.get(done).contains(slot)) done++;
+		}
+
+		Set<Integer> next(int ahead) {
+			int i = done + ahead;
+			return i < seq.size() ? seq.get(i) : Set.of();
+		}
+	}
+
+	// ---- Ultrasequencer: pure tracker ----
+
+	static final class Ultra {
+		final Map<Integer, Integer> number = new HashMap<>();   // slot → its number
+		List<Integer> order = List.of();
+		int done;
+		private boolean watching = true;
+
+		/** While you watch: slot → number of every numbered square on show. */
+		void watch(Map<Integer, Integer> shown) {
+			if (!watching) {
+				watching = true;
+				number.clear();
+				order = List.of();
+				done = 0;
+			}
+			if (!shown.isEmpty()) {
+				number.clear();
+				number.putAll(shown);
+			}
+		}
+
+		void yourTurn() {
+			if (watching) {
+				List<Integer> o = new ArrayList<>(number.keySet());
+				o.sort((a, b) -> Integer.compare(number.get(a), number.get(b)));
+				order = o;
+				done = 0;
+			}
+			watching = false;
+		}
+
+		void clicked(int slot) {
+			if (!watching && done < order.size() && order.get(done) == slot) done++;
+		}
+
+		int next(int ahead) {
+			int i = done + ahead;
+			return i < order.size() ? order.get(i) : -1;
+		}
+	}
+
+	// ---- Superpairs: pure tracker ----
+
+	static final class Pairs {
+		final Map<Integer, String> seen = new LinkedHashMap<>();   // slot → what was under it
+		final Set<Integer> powerups = new TreeSet<>();
+
+		void reveal(int slot, String key, boolean powerup) {
+			seen.put(slot, key);
+			if (powerup) powerups.add(slot);
+		}
+
+		/** Pair number for each slot whose match has also been seen (1, 2, 3… in the order found). */
+		Map<Integer, Integer> pairs() {
+			Map<String, List<Integer>> by = new LinkedHashMap<>();
+			for (var e : seen.entrySet()) if (!powerups.contains(e.getKey())) by.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey());
+			Map<Integer, Integer> out = new HashMap<>();
+			int n = 0;
+			for (List<Integer> l : by.values()) {
+				if (l.size() < 2) continue;
+				n++;
+				for (int s : l) out.put(s, n);
+			}
+			return out;
+		}
+	}
+
+	// ---- in the game ----
+
+	private static Screen current;
+	private static Chrono chrono = new Chrono();
+	private static Ultra ultra = new Ultra();
+	private static Pairs pairs = new Pairs();
+	private static final int[] PAIR_COLORS = {0xFF55FF55, 0xFF55FFFF, 0xFFFFFF55, 0xFFFF5555, 0xFF5555FF, 0xFFFFAA00,
+			0xFFAAAAAA, 0xFF00AA00, 0xFF00AAAA, 0xFFAA00AA};
+
+	private static String id(ItemStack st) {
+		return st == null || st.isEmpty() ? "" : String.valueOf(st.getItem());     // e.g. "minecraft:clock"
+	}
+
+	private static boolean glass(String id) {
+		return id.endsWith("stained_glass") || id.endsWith("stained_glass_pane");
+	}
+
+	private static boolean dye(String id) {
+		return id.endsWith("_dye") || id.endsWith("ink_sac") || id.endsWith("bone_meal") || id.endsWith("lapis_lazuli")
+				|| id.endsWith("cocoa_beans");
+	}
+
+	private static boolean status(ItemStack st) {
+		String id = id(st);
+		return id.endsWith("clock") || id.endsWith("bookshelf") || id.endsWith("cauldron")
+				|| id.endsWith("glowstone") && !st.getHoverName().getString().contains("Enchanted Book");
+	}
+
+	private static List<String> lore(ItemStack st) {
+		List<String> out = new ArrayList<>();
+		ItemLore l = st.get(DataComponents.LORE);
+		if (l != null) for (Component c : l.lines()) out.add(c.getString().replaceAll("§.", ""));
+		return out;
+	}
+
+	/** Glowstone in the menu = watch, a clock = your turn; null = neither on show. */
+	private static Boolean watching(List<Slot> slots, int n) {
+		for (int i = 0; i < n; i++) {
+			String id = id(slots.get(i).getItem());
+			if (id.endsWith("glowstone") && !slots.get(i).getItem().getHoverName().getString().contains("Enchanted Book")) return true;
+			if (id.endsWith("clock")) return false;
+		}
+		return null;
+	}
+
+	private static int containerSlots(AbstractContainerScreen<?> acs) {
+		return Math.max(0, acs.getMenu().slots.size() - 36);
+	}
+
+	static void paint(Screen s, Highlight.Painter p) {
+		if (cfg == null || !cfg.experimentSolver || !(s instanceof AbstractContainerScreen<?> acs) || acs.getMenu() == null) return;
+		Game g = game(s.getTitle().getString().replaceAll("§.", ""));
+		if (g == Game.NONE) return;
+		if (s != current) {                                                  // a new game
+			current = s;
+			chrono = new Chrono();
+			ultra = new Ultra();
+			pairs = new Pairs();
+		}
+		List<Slot> slots = acs.getMenu().slots;
+		int n = containerSlots(acs);
+		int[] box = GuiPos.box(acs);
+		Boolean w = watching(slots, n);
+		switch (g) {
+			case CHRONO -> {
+				if (w == null) return;
+				if (w) {
+					Set<Integer> lit = new TreeSet<>();
+					for (int i = 0; i < n; i++) if (id(slots.get(i).getItem()).endsWith("terracotta")) lit.add(i);
+					chrono.watch(lit);
+				} else {
+					chrono.yourTurn();
+					for (int i : chrono.next(1)) mark(p, box, slots.get(i), 0xFFFFFF55, "2");
+					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, "1");
+				}
+				label(p, box, "Sequence " + chrono.seq.size() + (w ? "  (watching)" : "  · step " + (chrono.done + 1)));
+			}
+			case ULTRA -> {
+				if (w == null) return;
+				if (w) {
+					Map<Integer, Integer> shown = new HashMap<>();
+					for (int i = 0; i < n; i++) {
+						ItemStack st = slots.get(i).getItem();
+						if (dye(id(st))) shown.put(i, st.getCount());
+					}
+					ultra.watch(shown);
+				} else {
+					ultra.yourTurn();
+					for (var e : ultra.number.entrySet()) number(p, box, slots.get(e.getKey()), String.valueOf(e.getValue()));
+					int b = ultra.next(1), a = ultra.next(0);
+					if (b >= 0) mark(p, box, slots.get(b), 0xFFFFFF55, null);
+					if (a >= 0) mark(p, box, slots.get(a), 0xFF55FF55, null);
+				}
+				label(p, box, w ? "Remembering " + ultra.number.size() + " numbers" : "Next: " + (ultra.done + 1));
+			}
+			case SUPER -> {
+				for (int i = 0; i < n; i++) {
+					ItemStack st = slots.get(i).getItem();
+					String id = id(st);
+					if (id.isEmpty() || glass(id) || status(st)) continue;
+					List<String> lr = lore(st);
+					boolean power = lr.stream().anyMatch(l -> l.toLowerCase().contains("powerup"));
+					String first = lr.isEmpty() ? "" : lr.get(0);
+					pairs.reveal(i, id + "|" + st.getHoverName().getString() + "|" + st.getCount() + "|" + first, power);
+				}
+				Map<Integer, Integer> pr = pairs.pairs();
+				for (int i = 0; i < n; i++) {
+					if (!glass(id(slots.get(i).getItem()))) continue;              // only tiles that are face down now
+					Integer k = pr.get(i);
+					if (pairs.powerups.contains(i)) mark(p, box, slots.get(i), 0xFFFF55FF, "P");
+					else if (k != null) mark(p, box, slots.get(i), PAIR_COLORS[(k - 1) % PAIR_COLORS.length], String.valueOf(k));
+					else if (pairs.seen.containsKey(i)) {
+						String nm = pairs.seen.get(i).split("\\|")[1].replaceAll("§.", "");
+						number(p, box, slots.get(i), nm.length() > 2 ? nm.substring(0, 2) : nm);
+					}
+				}
+				label(p, box, pr.size() / 2 + " pairs known · " + pairs.seen.size() + " seen");
+			}
+			default -> {}
+		}
+	}
+
+	/** Your clicks on your turn move the "next" marker along. */
+	static void clicked(Screen s, double mx, double my) {
+		if (cfg == null || !cfg.experimentSolver || s != current || !(s instanceof AbstractContainerScreen<?> acs)) return;
+		int[] box = GuiPos.box(acs);
+		List<Slot> slots = acs.getMenu().slots;
+		for (int i = 0; i < containerSlots(acs); i++) {
+			Slot sl = slots.get(i);
+			int x = box[0] + sl.x, y = box[1] + sl.y;
+			if (mx >= x && mx < x + 16 && my >= y && my < y + 16) {
+				chrono.clicked(i);
+				ultra.clicked(i);
+				return;
+			}
+		}
+	}
+
+	private static void mark(Highlight.Painter p, int[] box, Slot sl, int col, String text) {
+		int x = box[0] + sl.x, y = box[1] + sl.y;
+		p.fill(x, y, x + 16, y + 16, (col & 0x00FFFFFF) | 0x70000000);
+		p.fill(x - 1, y - 1, x + 17, y, col);
+		p.fill(x - 1, y + 16, x + 17, y + 17, col);
+		p.fill(x - 1, y, x, y + 16, col);
+		p.fill(x + 16, y, x + 17, y + 16, col);
+		if (text != null) p.text(text, x + 17 - w(text), y + 9, 0xFFFFFFFF);
+	}
+
+	private static void number(Highlight.Painter p, int[] box, Slot sl, String text) {
+		int x = box[0] + sl.x, y = box[1] + sl.y;
+		p.fill(x, y, x + 16, y + 16, 0x90000000);
+		p.text(text, x + 8 - w(text) / 2, y + 4, 0xFFFFFFFF);
+	}
+
+	private static void label(Highlight.Painter p, int[] box, String t) {
+		int x = box[0] + box[2] - 7 - w(t);
+		p.fill(x - 2, box[1] + 4, x + w(t) + 2, box[1] + 15, 0xC0000000);
+		p.text(t, x, box[1] + 6, 0xFF55FFFF);
+	}
+
+	private static int w(String t) {
+		return Minecraft.getInstance().font.width(t);
+	}
+}

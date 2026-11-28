@@ -89,6 +89,7 @@ public final class NefClient implements ClientModInitializer {
 		DealsPanel.init(config);
 		EventsPanel.init(config);
 		DungeonLoot.init(config);
+		Experiments.init(config);
 		DungeonMap.init(config);
 		DiscordButton.init(config);
 		Undercut.init(config);

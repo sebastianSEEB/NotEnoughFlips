@@ -79,6 +79,10 @@ The EVENTS button above your inventory opens a panel with the events coming up a
 
 In a run's chest menu every reward chest is valued against what it costs to open: the best one is outlined in gold, and the runner-up in aqua when it's still worth it after a Dungeon Chest Key. Inside a chest, the title row shows what it's worth minus its cost. The dungeon map from your hotbar is also drawn as a minimap in the top-left corner, showing only what that map shows.
 
+## Experimentation Table
+
+Chronomatron and Ultrasequencer remember the pattern for you and outline what to click next; Superpairs remembers every tile you've turned over and numbers the matching pairs. It only highlights, you do the clicking.
+
 ## Bidder check
 
 In an auction, a panel shows how many coins each of the other bidders has in purse and bank. If none of them can afford to go much higher, you don't need to open with a big bid.

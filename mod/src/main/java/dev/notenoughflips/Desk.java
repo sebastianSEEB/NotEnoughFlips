@@ -408,6 +408,7 @@ final class Desk {
 				ly = onOff(p, x, ly, lw, "Fairy Soul count in inventory", cfg.fairySoulCorner, v -> cfg.fairySoulCorner = v);
 				ly = onOff(p, x, ly, lw, "Dungeon chest profit", cfg.dungeonChestProfit, v -> cfg.dungeonChestProfit = v);
 				ly = onOff(p, x, ly, lw, "Dungeon minimap", cfg.dungeonMap, v -> cfg.dungeonMap = v);
+				ly = onOff(p, x, ly, lw, "Experiment helper", cfg.experimentSolver, v -> cfg.experimentSolver = v);
 				ly = onOff(p, x, ly, lw, "EVENTS button", cfg.eventsButton, v -> cfg.eventsButton = v);
 				ly = onOff(p, x, ly, lw, "Seasonal buy/sell alerts", cfg.seasonAlerts, v -> cfg.seasonAlerts = v);
 				p.text(FcfPanel.fit("Your own API key (adds your bank to your coins): /nef apikey <key>", w), x, ly + 2, MUTED);

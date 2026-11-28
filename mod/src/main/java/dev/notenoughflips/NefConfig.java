@@ -67,6 +67,7 @@ final class NefConfig {
 	double npcFlipMinProfit = 50_000; // smallest NPC flip worth telling you about (coins)
 	boolean fairySouls = true;
 	boolean fairySoulCorner = true;
+	boolean experimentSolver = true;  // Experimentation Table: shows what to click (never clicks for you)
 	boolean dungeonChestProfit = true; // dungeon reward chests: profit of each, best one outlined, whether a key pays
 	boolean dungeonMap = true;        // dungeon map from your hotbar as a corner minimap (only what that map shows)
 	int dungeonMapSize = 100;         // minimap size in GUI pixels   // Fairy Soul count in the bottom-right corner of your inventory        // markers for the Fairy Souls on your island you haven't clicked yet (/nef souls)
