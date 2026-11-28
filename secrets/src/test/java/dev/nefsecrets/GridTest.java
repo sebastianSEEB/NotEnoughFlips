@@ -146,4 +146,17 @@ class GridTest {
 		assertEquals(0, Waypoints.next(room, none, none.isEmpty() ? java.util.Set.of() : null, none), "with TNT: the wall first");
 		assertEquals(2, Waypoints.next(room, none, java.util.Set.of(), none, Waypoints.needTnt(room)), "without: straight to secret 2's lever");
 	}
+
+	@Test
+	void cheapestSecretFirst() {
+		List<Rooms.Secret> room = List.of(new Rooms.Secret("1 - Lever", "lever", 1, 0, 0),
+				new Rooms.Secret("1 - Stonk", "stonk", 2, 0, 0), new Rooms.Secret("1 - Chest", "chest", 3, 0, 0),
+				new Rooms.Secret("2 - Chest", "chest", 30, 0, 0), new Rooms.Secret("Fairy Soul", "fairysoul", 0, 0, 0));
+		java.util.Set<Integer> none = java.util.Set.of();
+		java.util.function.ToDoubleFunction<Rooms.Secret> dist = s -> s.x();   // distance = x for the test
+		assertEquals(3, Waypoints.cheapest(room, none, none, none, dist), "a plain chest 30m away beats lever + stonk 1m away (31 < 30+1)");
+		assertEquals(0, Waypoints.cheapest(room, java.util.Set.of(2), none, none, dist), "then secret 1, from its first step");
+		assertEquals(-1, Waypoints.cheapest(room, java.util.Set.of(1, 2), none, none, dist), "the fairy soul doesn't count for S+");
+		assertEquals(2, Waypoints.cheapest(room, java.util.Set.of(2), java.util.Set.of(0, 1), none, dist), "steps passed: straight to the chest");
+	}
 }

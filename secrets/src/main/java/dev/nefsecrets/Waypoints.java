@@ -76,6 +76,48 @@ final class Waypoints {
 		return out;
 	}
 
+	/** Secrets that count towards the score: chests, items, bats, wither essence (not fairy souls or path steps). */
+	static boolean countsForScore(String category) {
+		return switch (category) {
+			case "chest", "item", "bat", "wither" -> true;
+			default -> false;
+		};
+	}
+
+	/**
+	 * Pure: the one waypoint to show, going for the cheapest secret first: path steps still ahead of it (levers,
+	 * entrances, stonks, superbooms) count 15 each, plus how far away its next step is. Only real secrets (which
+	 * are what the S+ secret % counts), never fairy souls. -1 = none left.
+	 * @param dist distance from you to a waypoint
+	 */
+	static int cheapest(List<Rooms.Secret> list, Set<Integer> foundNums, Set<Integer> passedSteps, Set<Integer> skip,
+			java.util.function.ToDoubleFunction<Rooms.Secret> dist) {
+		Set<Integer> targets = new java.util.TreeSet<>();
+		for (Rooms.Secret s : list)
+			if (countsForScore(s.category()))
+				for (int n : Grid.numbers(s.name())) if (!foundNums.contains(n) && !skip.contains(n)) targets.add(n);
+		int best = -1;
+		double bestCost = Double.MAX_VALUE;
+		for (int n : targets) {
+			int steps = 0, first = -1, last = -1;
+			for (int i = 0; i < list.size(); i++) {
+				if (!Grid.numbers(list.get(i).name()).contains(n)) continue;
+				last = i;
+				if (passedSteps.contains(i)) continue;
+				if (first < 0) first = i;
+				if (!countsForScore(list.get(i).category())) steps++;
+			}
+			int at = first >= 0 ? first : last;
+			if (at < 0) continue;
+			double cost = steps * 15 + dist.applyAsDouble(list.get(at));
+			if (cost < bestCost) {
+				bestCost = cost;
+				best = at;
+			}
+		}
+		return best;
+	}
+
 	/** As above, leaving out the secrets in skip (e.g. the ones you'd need TNT for). */
 	static int next(List<Rooms.Secret> list, Set<Integer> foundNums, Set<String> visitedNames, Set<Integer> passedSteps,
 			Set<Integer> skip) {
@@ -108,7 +150,7 @@ final class Waypoints {
 		if (list == null) return 0;
 		Set<Integer> f = found.getOrDefault(instance(), Set.of());
 		Set<Integer> all = new HashSet<>();
-		for (Rooms.Secret s : list) all.addAll(Grid.numbers(s.name()));
+		for (Rooms.Secret s : list) if (countsForScore(s.category())) all.addAll(Grid.numbers(s.name()));
 		all.removeAll(f);
 		if (!hasTnt) all.removeAll(needTnt(list));
 		return all.size();
@@ -276,7 +318,12 @@ final class Waypoints {
 			}
 			return;
 		}
-		int n = next(list, f, v, passed.getOrDefault(key, Set.of()), skip);
+		final double[] me = cam;
+		int n = cheapest(list, f, passed.getOrDefault(key, Set.of()), skip, sec -> {
+			int[] wp = Grid.toActual(sec.x(), sec.y(), sec.z(), dir, corner);
+			double dx = wp[0] + 0.5 - me[0], dy = wp[1] + 0.5 - me[1], dz = wp[2] + 0.5 - me[2];
+			return Math.sqrt(dx * dx + dy * dy + dz * dz);
+		});
 		if (n >= 0) marker(p, mc, list.get(n), dir, corner, cam, yaw, pitch, fov, w, h, true);
 	}
 
