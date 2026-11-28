@@ -72,4 +72,14 @@ class DungeonLootTest {
 		assertEquals(0xFF606060, runs.get(0)[3], "0x70 × 220/255 = 96.6, truncated to 0x60");
 		assertEquals(0, DungeonMap.argb(3, 0xFFFFFF), "base colour 0 is see-through");
 	}
+
+	@Test
+	void arrowPointsWhereYouLook() {
+		double[][] south = DungeonMap.arrowPoints(50, 50, 0f, 5);
+		assertTrue(south[0][1] > 50 && Math.abs(south[0][0] - 50) < 1e-9, "yaw 0 = south = down on the map");
+		double[][] north = DungeonMap.arrowPoints(50, 50, 180f, 5);
+		assertTrue(north[0][1] < 50, "north = up");
+		double[][] east = DungeonMap.arrowPoints(50, 50, -90f, 5);
+		assertTrue(east[0][0] > 50, "east = right");
+	}
 }
