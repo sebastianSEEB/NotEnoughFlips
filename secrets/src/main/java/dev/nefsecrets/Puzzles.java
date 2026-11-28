@@ -109,7 +109,7 @@ final class Puzzles {
 		Minecraft mc = Minecraft.getInstance();
 		mc.execute(() -> {
 			if (mc.player == null || mc.level == null) return;
-			mc.player.displayClientMessage(Component.literal("§b[NEF Secrets] §fOpen §a" + name + "§f's chest."), false);
+			Chat.say(Component.literal("§b[NEF Secrets] §fOpen §a" + name + "§f's chest."));
 			AABB box = new AABB(mc.player.getX() - 32, mc.player.getY() - 8, mc.player.getZ() - 32, mc.player.getX() + 32,
 					mc.player.getY() + 8, mc.player.getZ() + 32);
 			for (ArmorStand a : mc.level.getEntitiesOfClass(ArmorStand.class, box)) {
