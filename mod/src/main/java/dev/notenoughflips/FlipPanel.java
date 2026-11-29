@@ -566,6 +566,13 @@ final class FlipPanel {
 					}));
 					y += 11;
 				}
+				if (y + 10 <= bottom) {                                     // the item data can miss NPC/quest recipes
+					Boolean known = RecipeBook.known(item);
+					boolean said = Boolean.FALSE.equals(known);
+					p.text(said ? "↺ I do have this recipe" : "✖ I don't have this recipe", x + 8, y, said ? McStyle.BLUE : 0xFFFF5555);
+					hits.add(new Hit(x, y - 1, x + w, y + 9, () -> RecipeBook.set(item, said)));
+					y += 11;
+				}
 			}
 		}
 		if (unsure > 0 && y + 20 <= bottom) {

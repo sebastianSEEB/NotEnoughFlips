@@ -29,6 +29,13 @@ final class DungeonLoot {
 
 	static final List<String> CHESTS = List.of("Wood Chest", "Gold Chest", "Diamond Chest", "Emerald Chest", "Obsidian Chest",
 			"Bedrock Chest");
+
+	/** "Emerald" or "Emerald Chest" (the reward room's menu is titled without "Chest") → "Emerald Chest", else null. */
+	static String chestName(String s) {
+		String t = s.replaceAll("§.", "").trim();
+		String full = t.endsWith(" Chest") ? t : t + " Chest";
+		return CHESTS.contains(full) ? full : null;
+	}
 	/** Loot worth only what an NPC pays for it. */
 	static final Set<String> NPC_ONLY = Set.of("STORM_THE_FISH", "MAXOR_THE_FISH", "GOLDOR_THE_FISH", "DUNGEON_DISC_1",
 			"DUNGEON_DISC_2", "DUNGEON_DISC_3", "DUNGEON_DISC_4", "DUNGEON_DISC_5");
@@ -201,7 +208,7 @@ final class DungeonLoot {
 		if (cfg == null || !cfg.dungeonChestProfit || !(s instanceof AbstractContainerScreen<?> acs) || acs.getMenu() == null) return;
 		String title = s.getTitle().getString().replaceAll("§.", "").trim();
 		if (runMenu(title)) paintRun(acs, p);
-		else if (CHESTS.contains(title)) paintChest(acs, title, p);
+		else if (chestName(title) != null) paintChest(acs, chestName(title), p);
 	}
 
 	private static int containerSlots(AbstractContainerScreen<?> acs) {
@@ -218,8 +225,8 @@ final class DungeonLoot {
 		for (int i = 0; i < containerSlots(acs); i++) {
 			ItemStack st = slots.get(i).getItem();
 			if (st == null || st.isEmpty()) continue;
-			String name = plain(st);
-			if (!CHESTS.contains(name)) continue;
+			String name = chestName(plain(st));
+			if (name == null) continue;
 			chests.add(fromLore(name, lore(st), pr, byName, exists));
 			where.add(new int[]{slots.get(i).x, slots.get(i).y});
 		}

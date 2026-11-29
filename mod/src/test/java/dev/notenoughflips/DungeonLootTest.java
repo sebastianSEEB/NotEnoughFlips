@@ -82,4 +82,19 @@ class DungeonLootTest {
 		double[][] east = DungeonMap.arrowPoints(50, 50, -90f, 5);
 		assertTrue(east[0][0] > 50, "east = right");
 	}
+
+	@Test
+	void chestTitles() {
+		assertEquals("Emerald Chest", DungeonLoot.chestName("Emerald"), "the reward room's menu says just 'Emerald'");
+		assertEquals("Bedrock Chest", DungeonLoot.chestName("§fBedrock Chest"));
+		assertNull(DungeonLoot.chestName("Large Chest"));
+		assertNull(DungeonLoot.chestName("Croesus"));
+	}
+
+	@Test
+	void recipeBookLore() {
+		assertEquals(Boolean.TRUE, RecipeBook.fromLore(List.of("Some lore", "", "§eClick to view recipe!")));
+		assertEquals(Boolean.FALSE, RecipeBook.fromLore(List.of("§cRecipe Locked!", "Unlock at Clay Ball V")));
+		assertNull(RecipeBook.fromLore(List.of("Just an item")));
+	}
 }
