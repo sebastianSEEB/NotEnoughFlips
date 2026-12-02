@@ -80,7 +80,7 @@ final class Rooms {
 		return loaded;
 	}
 
-	private static JsonObject parse(String path) throws java.io.IOException {
+	static JsonObject parse(String path) throws java.io.IOException {
 		try (var r = new InputStreamReader(res(path), StandardCharsets.UTF_8)) {
 			return JsonParser.parseReader(r).getAsJsonObject();
 		}

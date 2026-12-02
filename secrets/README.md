@@ -22,12 +22,25 @@ why they live in this separate mod: install it only if you're comfortable with t
 
 ## Puzzle rooms
 
-- Teleport Maze: pads you've used, and the pads they sent you to, turn red; once only one pad is left it's
-  marked green ("Teleport here").
+Every Catacombs puzzle room has a helper. They only mark things; you do every click, shot, step and hit.
+
+- Quiz: says which of ⓐ ⓑ ⓒ is right in chat and marks that answer's button.
 - Three Weirdos: when the truthful NPC speaks, a chat line says whose chest to open and the chest is marked.
 - Higher or Lower: marks which blaze to shoot next (1) and after (2), from their health.
+- Creeper Beams: colours the sea lanterns in pairs; hit both lanterns of a colour so the beam passes the creeper.
+- Tic Tac Toe: marks the button for your best move (you can't beat the computer, but you'll never lose).
+- Teleport Maze: pads you've used, and the pads they sent you to, turn red; once only one pad is left it's
+  marked green ("Teleport here").
+- Ice Fill: draws the one path over each board that covers every ice tile.
+- Ice Path: shows the fewest hits that slide the silverfish out, with the next stop in green.
+- Boulder: works out the fewest box pushes to the chest, marks the button for the next push and draws the way.
+- Water Board: marks the lever to use next and counts down to each timed flip once the water is on.
 
-The rules follow Skyblocker's solvers (LGPL-3.0); the code is NEF's own.
+Bomb Defuse (Floor 7 only) isn't covered yet: none of the open-source mods NEF learns from has a solver for it,
+so there's nothing reliable to base one on.
+
+The rules, room positions and the Water Board timings (watertimes.json) come from Skyblocker's solvers
+(LGPL-3.0, used here under the GPL as the LGPL allows); the code is NEF's own.
 
 ## Commands
 

@@ -2,6 +2,7 @@
  * NEF Secrets - GPL-3.0, see LICENSE.
  * Puzzle rules (truthful Three Weirdos lines, the Teleport Maze "last unused pad" idea, the blaze order) follow
  * Skyblocker's solvers (LGPL-3.0, https://github.com/SkyblockerMod/Skyblocker); the code here is written for NEF.
+ * The other puzzles have their own classes: Quiz, Beams, TicTacToe, IceFill, Silverfish, Boulder and WaterBoard.
  */
 package dev.nefsecrets;
 
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.AABB;
  * <li>Teleport Maze: pads you've used (and where they sent you) turn red; the last one left is the way out.</li>
  * <li>Three Weirdos: the NPC who tells the truth has the reward; says whose chest to open and marks it.</li>
  * <li>Higher or Lower: shows which blaze to shoot next, from their health.</li>
+ * <li>Quiz, Creeper Beams, Tic Tac Toe, Ice Fill, Ice Path, Boulder and Water Board: see their classes.</li>
  * </ul>
  */
 final class Puzzles {
@@ -65,6 +67,41 @@ final class Puzzles {
 		return v * v;
 	}
 
+	// ---- room helpers (room-relative spots use the same frame as the room data) ----
+
+	/** World block of a room-relative spot, or null while the room isn't worked out. */
+	static int[] w(int rx, int ry, int rz) {
+		String d = Scan.dir;
+		int[] c = Scan.corner;
+		return d == null || c == null ? null : Grid.toActual(rx, ry, rz, d, c);
+	}
+
+	/** Room-relative spot of a world block, or null while the room isn't worked out. */
+	static int[] rel(int x, int y, int z) {
+		String d = Scan.dir;
+		int[] c = Scan.corner;
+		return d == null || c == null ? null : Grid.toRelative(x, y, z, d, c);
+	}
+
+	/** A block's plain id ("sea_lantern"), or "" for nothing. */
+	static String block(Minecraft mc, int[] b) {
+		if (b == null || mc.level == null) return "";
+		String id = mc.level.getBlockState(new BlockPos(b[0], b[1], b[2])).getBlock().getDescriptionId();
+		return id.substring(id.lastIndexOf('.') + 1);
+	}
+
+	static boolean air(Minecraft mc, int[] b) {
+		return b == null || mc.level == null || mc.level.getBlockState(new BlockPos(b[0], b[1], b[2])).isAir();
+	}
+
+	/** Whether an entity is of a vanilla type ("creeper"), without naming its class (packages move between versions). */
+	static boolean isType(net.minecraft.world.entity.Entity e, String id) {
+		return e.getType().getDescriptionId().endsWith("." + id);
+	}
+
+	private static String lastRoom;
+	private static int ticks;
+
 	private static String mazeRoom;
 	private static final List<int[]> pads = new ArrayList<>();
 	private static final Set<Long> used = new HashSet<>();
@@ -102,6 +139,7 @@ final class Puzzles {
 	// ---- game side ----
 
 	static void onChat(Component msg) {
+		if (enabled && Quiz.ROOM.equals(Scan.room)) Quiz.onChat(msg.getString());
 		if (!enabled || !"Three-Chests".equals(Scan.room)) return;
 		String name = truthful(msg.getString());
 		if (name == null) return;
@@ -129,6 +167,28 @@ final class Puzzles {
 	static void tick(Minecraft mc) {
 		if (mc.player == null || mc.level == null) return;
 		String room = Scan.room;
+		ticks++;
+		if ((room != null && !room.equals(lastRoom)) || (!Scan.inDungeon && lastRoom != null)) {
+			Quiz.reset();                                                    // another room or run: start fresh
+			Beams.reset();
+			TicTacToe.reset();
+			IceFill.reset();
+			Silverfish.reset();
+			Boulder.reset();
+			WaterBoard.reset();
+			lastRoom = Scan.inDungeon ? room : null;
+		}
+		if (enabled && room != null && Scan.dir != null) {
+			switch (room) {
+				case Beams.ROOM -> Beams.tick(mc, ticks);
+				case TicTacToe.ROOM -> TicTacToe.tick(mc, ticks);
+				case IceFill.ROOM -> IceFill.tick(mc, ticks);
+				case Silverfish.ROOM -> Silverfish.tick(mc, ticks);
+				case Boulder.ROOM -> Boulder.tick(mc, ticks);
+				case WaterBoard.ROOM -> WaterBoard.tick(mc, ticks);
+				default -> { }
+			}
+		}
 		if (!"Three-Chests".equals(room)) {
 			weirdo = null;
 			weirdoChest = null;
@@ -190,13 +250,36 @@ final class Puzzles {
 		}
 		if ("Three-Chests".equals(room)) return weirdo == null ? "Three Weirdos: talk to them" : "Three Weirdos: open " + weirdo + "'s chest";
 		if (room != null && room.startsWith("Blaze-Room") && !blazeOrder.isEmpty()) return "Blazes: shoot 1, then 2";
-		return null;
+		if (room == null || Scan.dir == null) return null;
+		return switch (room) {
+			case Quiz.ROOM -> Quiz.status();
+			case Beams.ROOM -> Beams.status();
+			case TicTacToe.ROOM -> TicTacToe.status();
+			case IceFill.ROOM -> IceFill.status();
+			case Silverfish.ROOM -> Silverfish.status();
+			case Boulder.ROOM -> Boulder.status();
+			case WaterBoard.ROOM -> WaterBoard.status();
+			default -> null;
+		};
 	}
 
 	/** Markers for the puzzle you're in. */
 	static void paint(Paint p, Minecraft mc, double[] cam, double yaw, double pitch, double fov, int w, int h) {
 		if (!enabled) return;
 		String room = Scan.room;
+		if (room != null && Scan.dir != null) {
+			View v = new View(p, mc, cam, yaw, pitch, fov, w, h);
+			switch (room) {
+				case Quiz.ROOM -> Quiz.paint(v);
+				case Beams.ROOM -> Beams.paint(v);
+				case TicTacToe.ROOM -> TicTacToe.paint(v);
+				case IceFill.ROOM -> IceFill.paint(v);
+				case Silverfish.ROOM -> Silverfish.paint(v);
+				case Boulder.ROOM -> Boulder.paint(v);
+				case WaterBoard.ROOM -> WaterBoard.paint(v);
+				default -> { }
+			}
+		}
 		if ("Teleport-Pad-Room".equals(room) && !pads.isEmpty() && Scan.segments() != null) {
 			int[] c = Scan.segments().get(0);
 			int[] exit = exitPad(pads, used, c[0] + 15.5, c[1] + 15.5);

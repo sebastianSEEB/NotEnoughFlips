@@ -60,6 +60,14 @@ public final class NefSecrets implements ClientModInitializer {
 				System.err.println("[NEF Secrets] " + e);
 			}
 		});
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			try {
+				WaterBoard.onUse(hit.getBlockPos());                         // only notes which lever you used
+			} catch (RuntimeException e) {
+				System.err.println("[NEF Secrets] " + e);
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
 			if (!overlay) Puzzles.onChat(msg);
 		});
