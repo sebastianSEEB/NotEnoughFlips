@@ -57,6 +57,16 @@ In Goldor's section of the Floor 7 (and Master Mode 7) boss:
 Nothing is clicked for you and no click is blocked. The same `/nefsecrets puzzles` switch turns these off.
 The terminal titles, device positions and the Arrow Align layouts come from Skyblocker (LGPL-3.0).
 
+## Score and Master Mode
+
+- Score estimate: a line above the secrets shows the run's score as it goes (skill, exploration, speed and bonus),
+  the grade, and how many points are still missing for S+ (300). It reads rooms, secrets, crypts, puzzles and
+  deaths from the tab list, sidebar and chat. It's an estimate: Paul's +10 and the Spirit pet's death discount
+  aren't counted.
+- Master Mode: every helper works on Master floors too. S+ there needs every secret, so the secret waypoints keep
+  going until 100%; the Floor 7 helpers work in M7.
+- Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
+
 ## Commands
 
 - `/nefsecrets` - status: which room it thinks you're in, rotation, blocks used

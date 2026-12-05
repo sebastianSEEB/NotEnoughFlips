@@ -251,12 +251,16 @@ final class Devices {
 
 	static void paint(Paint p, int w, int h) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || NefSecrets.screenOpen() || status == null) return;
-		int y0 = 112;
-		int tw = mc.font.width(status);
+		if (mc.player == null || NefSecrets.screenOpen()) return;
+		Score.paint(p);
+		String line = status != null ? status : Livid.status();
+		if (line == null) return;
+		int y0 = 136;                                                         // under the secrets and puzzle lines
+		int tw = mc.font.width(line);
 		p.fill(2, y0 - 2, 2 + tw + 6, y0 + 10, 0xB0000000);
-		p.text(status, 5, y0, 0xFFFFAA00);
+		p.text(line, 5, y0, 0xFFFFAA00);
 		View v = new View(p, mc, Waypoints.camera(mc), mc.player.getYRot(), mc.player.getXRot(), mc.options.fov().get(), w, h);
+		Livid.paint(v);
 		List<int[]> next = nextSimon();
 		if (buttonsWereThere)
 			for (int i = 0; i < next.size(); i++) {

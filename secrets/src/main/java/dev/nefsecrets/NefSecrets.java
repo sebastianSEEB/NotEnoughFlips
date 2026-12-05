@@ -57,6 +57,7 @@ public final class NefSecrets implements ClientModInitializer {
 				Waypoints.tick(mc);
 				Puzzles.tick(mc);
 				Devices.tick(mc);
+				Livid.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -64,6 +65,7 @@ public final class NefSecrets implements ClientModInitializer {
 				if (ticks % 20 == 0) {
 					if (!Scan.inDungeon) Progress.reset();
 					else Progress.tick(mc);
+					Score.tick(mc);
 				}
 			} catch (RuntimeException e) {
 				System.err.println("[NEF Secrets] " + e);
@@ -79,7 +81,13 @@ public final class NefSecrets implements ClientModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
-			if (!overlay) Puzzles.onChat(msg);
+			if (overlay) return;
+			Puzzles.onChat(msg);
+			try {
+				Score.onChat(msg.getString());
+			} catch (RuntimeException e) {
+				System.err.println("[NEF Secrets] score: " + e);
+			}
 		});
 		HudHook.register("waypoints", (p, size) -> {
 			try {
