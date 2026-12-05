@@ -72,16 +72,23 @@ final class Progress {
 				if (p != null) percent = p;
 			}
 		}
-		if (mc.level == null) return;
+		String f = readFloor(mc);
+		if (!f.isEmpty()) floor = f;
+	}
+
+	/** The floor from the sidebar ("F7"), or "" when it doesn't say. Works in the boss room too. */
+	static String readFloor(Minecraft mc) {
+		if (mc.level == null) return "";
 		Scoreboard sb = mc.level.getScoreboard();
 		Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
-		if (obj == null) return;
+		if (obj == null) return "";
 		for (ScoreHolder holder : sb.getTrackedPlayers()) {
 			if (!sb.listPlayerScores(holder).containsKey(obj)) continue;
 			PlayerTeam team = sb.getPlayersTeam(holder.getScoreboardName());
 			if (team == null) continue;
 			String f = parseFloor((team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString()).replaceAll("§.", ""));
-			if (f != null) floor = f;
+			if (f != null) return f;
 		}
+		return "";
 	}
 }

@@ -42,6 +42,21 @@ so there's nothing reliable to base one on.
 The rules, room positions and the Water Board timings (watertimes.json) come from Skyblocker's solvers
 (LGPL-3.0, used here under the GPL as the LGPL allows); the code is NEF's own.
 
+## Floor 7
+
+In Goldor's section of the Floor 7 (and Master Mode 7) boss:
+
+- Terminals: colours the slots to click. Correct all the panes, Click in order (next three numbered),
+  Select all the [colour] items, What starts with, and Change all to same color (each pane says how many
+  left-clicks, or "R" and how many right-clicks). Click the button on time isn't covered.
+- Simon Says: remembers the lanterns as they flash and marks the next button (1) and the one after (2).
+- Lights On: marks the levers that are still off.
+- Target Practice: marks the block to shoot.
+- Arrow Align: shows on each arrow how many clicks it still needs.
+
+Nothing is clicked for you and no click is blocked. The same `/nefsecrets puzzles` switch turns these off.
+The terminal titles, device positions and the Arrow Align layouts come from Skyblocker (LGPL-3.0).
+
 ## Commands
 
 - `/nefsecrets` - status: which room it thinks you're in, rotation, blocks used

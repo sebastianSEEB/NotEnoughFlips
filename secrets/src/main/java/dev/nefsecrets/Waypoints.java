@@ -374,7 +374,7 @@ final class Waypoints {
 		return new double[]{sx, -sy};
 	}
 
-	private static double[] camera(Minecraft mc) {
+	static double[] camera(Minecraft mc) {
 		double[] e = eye, pe = prevEye;
 		if (e == null) return new double[]{mc.player.getX(), mc.player.getEyeY(), mc.player.getZ()};
 		if (pe == null) return e;

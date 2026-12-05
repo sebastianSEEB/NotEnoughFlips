@@ -102,4 +102,4 @@ Not affiliated with Hypixel, Mojang or Microsoft.
 
 ## Add-on: NEF Secrets
 
-Dungeon secret waypoints and helpers for every Catacombs puzzle room live in a separate, optional mod in [`secrets/`](secrets/README.md) (GPL-3.0, because its room data comes from Dungeon Rooms Mod). Not Enough Flips itself stays MIT.
+Dungeon secret waypoints, helpers for every Catacombs puzzle room and Floor 7 terminal and device helpers live in a separate, optional mod in [`secrets/`](secrets/README.md) (GPL-3.0, because its room data comes from Dungeon Rooms Mod). Not Enough Flips itself stays MIT.

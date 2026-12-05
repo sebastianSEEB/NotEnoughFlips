@@ -43,11 +43,20 @@ public final class NefSecrets implements ClientModInitializer {
 			ScreenEvents.remove(screen).register(s -> {
 				if (current == s) current = null;
 			});
+			if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)
+				RenderHook.register(screen, (s, paint) -> {
+					try {
+						Terminals.paint(s, paint);                              // Floor 7 terminals: colours slots only
+					} catch (RuntimeException e) {
+						System.err.println("[NEF Secrets] terminal: " + e);
+					}
+				});
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			try {
 				Waypoints.tick(mc);
 				Puzzles.tick(mc);
+				Devices.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -63,6 +72,7 @@ public final class NefSecrets implements ClientModInitializer {
 		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			try {
 				WaterBoard.onUse(hit.getBlockPos());                         // only notes which lever you used
+				Devices.onUse(hit.getBlockPos());                            // and which Simon Says button
 			} catch (RuntimeException e) {
 				System.err.println("[NEF Secrets] " + e);
 			}
@@ -76,6 +86,13 @@ public final class NefSecrets implements ClientModInitializer {
 				Waypoints.paint(p, size[0], size[1]);
 			} catch (RuntimeException e) {
 				System.err.println("[NEF Secrets] draw: " + e);
+			}
+		});
+		HudHook.register("devices", (p, size) -> {
+			try {
+				Devices.paint(p, size[0], size[1]);
+			} catch (RuntimeException e) {
+				System.err.println("[NEF Secrets] devices: " + e);
 			}
 		});
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
