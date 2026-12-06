@@ -124,4 +124,12 @@ class SolversTest {
 		plan.get(WaterBoard.Lever.GOLD).remove(0);
 		assertEquals(WaterBoard.Lever.WATER, WaterBoard.next(plan));
 	}
+
+	@Test
+	void dungeonbreakerSpots() {
+		List<Rooms.Secret> room = List.of(new Rooms.Secret("1 - Stonk", "stonk", 9, 71, 22), new Rooms.Secret("1 - Chest", "chest", 10, 70, 20),
+				new Rooms.Secret("2 - Stonk", "stonk", 3, 70, 4), new Rooms.Secret("2 - Superboom", "superboom", 5, 70, 5));
+		assertEquals(List.of(0, 2), Waypoints.breakSpots(room, java.util.Set.of()));
+		assertEquals(List.of(2), Waypoints.breakSpots(room, java.util.Set.of(0)), "a stonk you've gone through drops off");
+	}
 }

@@ -57,6 +57,12 @@ In Goldor's section of the Floor 7 (and Master Mode 7) boss:
 Nothing is clicked for you and no click is blocked. The same `/nefsecrets puzzles` switch turns these off.
 The terminal titles, device positions and the Arrow Align layouts come from Skyblocker (LGPL-3.0).
 
+## Dungeonbreaker
+
+Hold a Dungeonbreaker and every stonk spot in the room (a wall you can break through for a shortcut to a secret)
+is marked in purple with its distance, and a line says how many are left. Spots you've already gone through drop
+off. Superboom walls aren't marked for it: those still need TNT.
+
 ## Score and Master Mode
 
 - Score estimate: a line above the secrets shows the run's score as it goes (skill, exploration, speed and bonus),

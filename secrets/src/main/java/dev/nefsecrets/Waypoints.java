@@ -4,6 +4,7 @@
  */
 package dev.nefsecrets;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +22,8 @@ final class Waypoints {
 	static boolean showAll = false;
 	/** You carry Superboom / Infinityboom TNT (checked every second); without it, superboom paths are skipped. */
 	static volatile boolean hasTnt = true;
+	/** You're holding a Dungeonbreaker (checked every few ticks): every stonk spot in the room is marked. */
+	static volatile boolean holdingBreaker;
 	/** room instance → waypoint indexes you've walked past (path steps: levers, entrances, stonks…). */
 	private static final Map<String, Set<Integer>> passed = new HashMap<>();
 	/** room instance → spots seen solid, so a later "air" there means it was blown, mined or taken. */
@@ -67,6 +70,14 @@ final class Waypoints {
 	 */
 	static int next(List<Rooms.Secret> list, Set<Integer> foundNums, Set<String> visitedNames, Set<Integer> passedSteps) {
 		return next(list, foundNums, visitedNames, passedSteps, Set.of());
+	}
+
+	/** Pure: the stonk spots (walls to break into a secret's path) you haven't gone through yet, by index. */
+	static List<Integer> breakSpots(List<Rooms.Secret> list, Set<Integer> passedSteps) {
+		List<Integer> out = new ArrayList<>();
+		for (int i = 0; i < list.size(); i++)
+			if (list.get(i).category().equals("stonk") && !passedSteps.contains(i)) out.add(i);
+		return out;
 	}
 
 	/** Pure: secret numbers whose path has a superboom wall (need TNT). */
@@ -168,6 +179,10 @@ final class Waypoints {
 
 	static void tick(Minecraft mc) {
 		if (mc.player == null) return;
+		if (tntTick % 5 == 0) {                                                 // holding a Dungeonbreaker?
+			var hand = mc.player.getMainHandItem();
+			holdingBreaker = hand != null && !hand.isEmpty() && hand.getHoverName().getString().contains("Dungeonbreaker");
+		}
 		if (++tntTick % 20 == 0) {                                              // carrying any boom TNT?
 			boolean tnt = false;
 			for (int i = 0; i < 36 && !tnt; i++) {
@@ -302,6 +317,15 @@ final class Waypoints {
 			p.text(puzzle, 5, y0 + 12, 0xFFFFAA00);
 		}
 		Puzzles.paint(p, mc, cam, yaw, pitch, fov, w, h);
+		if (enabled && holdingBreaker && list != null && dir != null && corner != null) {   // Dungeonbreaker in hand
+			List<Integer> spots = breakSpots(list, passed.getOrDefault(instance(), Set.of()));
+			String line = spots.isEmpty() ? "Dungeonbreaker: nothing to break in this room"
+					: "Dungeonbreaker: break the purple spot" + (spots.size() == 1 ? "" : "s (" + spots.size() + ")") + " for a shortcut";
+			int by = y0 + (puzzle != null ? 24 : 12);
+			p.fill(2, by - 2, 2 + mc.font.width(line) + 6, by + 10, 0xB0000000);
+			p.text(line, 5, by, 0xFFB06CFF);
+			for (int i : spots) marker(p, mc, list.get(i), dir, corner, cam, yaw, pitch, fov, w, h, false);
+		}
 		if (!enabled || (sPlus && !showAll) || list == null || dir == null || corner == null) return;
 
 		String key = instance();
