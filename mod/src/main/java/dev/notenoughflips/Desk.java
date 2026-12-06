@@ -251,6 +251,7 @@ final class Desk {
 			{"holdings", "Bought", "what you bought: paid, now, target, progress"},
 			{"finance", "Coins", "your coins and your profit"},
 			{"market", "Bazaar", "prices, tips and market size"},
+			{"worth", "Worth it?", "buy or not, how long to hold, when to sell"},
 			{"settings", "Settings", "everything you can change, in one place"}};
 
 	private static void sidebar(Highlight.Painter p, int x, int y, int w, int H, JsonObject n, List<JsonObject> pos) {
@@ -260,18 +261,19 @@ final class Desk {
 		p.text("Trade Desk", ix, ly, INK);
 		button(p, x2 - 16, ly - 3, x2 - 5, ly + 9, "x", false, () -> on = false);
 		ly += 15;
+		int step = Math.max(14, Math.min(21, (y2 - 34 - ly) / SECTIONS.length));   // small screens: tighter buttons
 		for (String[] sct : SECTIONS) {
 			final String id = sct[0];
-			button(p, x1 + 5, ly, x2 - 5, ly + 18, sct[1], win.equals(id), () -> open(id));
+			button(p, x1 + 5, ly, x2 - 5, ly + step - 3, sct[1], win.equals(id), () -> open(id));
 			int badge = badge(id, n, pos);
 			if (badge > 0) {
 				String b = String.valueOf(badge);
 				int bx = x2 - 6 - w(b) - 4;
 				p.fill(bx - 1, ly - 2, bx + w(b) + 3, ly + 9, 0xFF000000);
-				p.fill(bx, ly - 1, bx + w(b) + 2, ly + 8, id.equals("market") ? 0xFF2A55A8 : 0xFFAA2020);
+				p.fill(bx, ly - 1, bx + w(b) + 2, ly + 8, id.equals("market") || id.equals("worth") ? 0xFF2A55A8 : 0xFFAA2020);
 				p.text(b, bx + 1, ly, C_WHITE);
 			}
-			ly += 21;
+			ly += step;
 		}
 		// footer: purse + bank, data age
 		Double wallet = walletNow(n);
@@ -291,6 +293,8 @@ final class Desk {
 			case "buying" -> (int) pos.stream().filter(o -> !sale(o) && outbid(o)).count();
 			case "selling" -> (int) pos.stream().filter(Desk::overpriced).count();
 			case "market" -> strongSignals();
+			case "worth" -> (int) Worth.plans(data == null ? null : data.bzSignals(), data == null ? null : data.backtest())
+					.stream().filter(q -> q.verdict() == Worth.Verdict.BUY).count();
 			default -> 0;
 		};
 	}
@@ -303,7 +307,8 @@ final class Desk {
 		p.text(title, x + 8, y + 7, INK);
 		p.text(FcfPanel.fit("- " + sub, w - w(title) - 24), x + 12 + w(title), y + 7, MUTED);
 		int bx = x + 8, by = y + 22, bw = w - 16, bh = h - 28;
-		boolean needsAh = !win.equals("market") && !win.equals("home") && !win.equals("holdings") && !win.equals("settings");
+		boolean needsAh = !win.equals("market") && !win.equals("home") && !win.equals("holdings") && !win.equals("settings")
+				&& !win.equals("worth");
 		if (needsAh && n == null) {
 			p.text(FcfPanel.report() == null ? "Loading your auctions…" : "No auctions found yet. Your auctions are checked every 15 min.", bx, by + 4, MUTED);
 			p.text("Tip: open the FLIP panel (press E) to find something to buy or sell.", bx, by + 16, MUTED);
@@ -316,6 +321,7 @@ final class Desk {
 			case "holdings" -> holdings(p, bx, by, bw, bh);
 			case "finance" -> coins(p, bx, by, bw, bh, f, n, pos);
 			case "market" -> market(p, bx, by, bw, bh);
+			case "worth" -> worth(p, bx, by, bw, bh);
 			case "settings" -> settings(p, bx, by, bw, bh);
 			default -> home(p, bx, by, bw, bh, n, pos);
 		}
@@ -1114,6 +1120,129 @@ final class Desk {
 			case "seasons" -> seasons(p, x, y + 15, w, h - 15);
 			default -> bazaar(p, x, y + 15, w, h - 15);
 		}
+	}
+
+	// ---------------------------------------------------------------- Worth it? (buy / hold / sell from the signals)
+	private static String worthView = "buy", worthSel;
+
+	/**
+	 * Every bazaar signal turned into a plan: worth buying or not, the price to buy at and sell at, how long to hold
+	 * and when to give up. Hold times come from last week's backtest of the same kind of signal and, for correlation
+	 * signals, from how fast the gap closed before (see {@link Worth}).
+	 */
+	private static void worth(Highlight.Painter p, int x, int y, int w, int h) {
+		JsonObject sj = data.bzSignals(), bt = data.backtest();
+		List<Worth.Plan> all = Worth.plans(sj, bt);
+		long nBuy = all.stream().filter(q -> q.verdict() == Worth.Verdict.BUY || q.verdict() == Worth.Verdict.MAYBE).count();
+		long nHold = all.stream().filter(q -> q.verdict() == Worth.Verdict.HOLD || q.verdict() == Worth.Verdict.SELL).count();
+		int cx = chip(p, x, y, "Worth buying (" + nBuy + ")", worthView.equals("buy"), () -> { worthView = "buy"; page = 0; });
+		cx = chip(p, cx, y, "If you hold (" + nHold + ")", worthView.equals("hold"), () -> { worthView = "hold"; page = 0; });
+		chip(p, cx, y, "All", worthView.equals("all"), () -> { worthView = "all"; page = 0; });
+		if (sj == null) {
+			p.text("Loading bazaar signals… (published every 2 h)", x, y + 18, MUTED);
+			return;
+		}
+		if (bt == null) {
+			String t = "no backtest yet: hold times are estimates";
+			p.text(t, x + w - w(t), y, MUTED);
+		}
+		List<Worth.Plan> list = new ArrayList<>();
+		for (Worth.Plan q : all) {
+			boolean keep = switch (worthView) {
+				case "buy" -> q.verdict() == Worth.Verdict.BUY || q.verdict() == Worth.Verdict.MAYBE;
+				case "hold" -> q.verdict() == Worth.Verdict.HOLD || q.verdict() == Worth.Verdict.SELL;
+				default -> true;
+			};
+			if (keep) list.add(q);
+		}
+		int ty = y + 15;
+		if (list.isEmpty()) {
+			p.text(worthView.equals("buy") ? "Nothing is worth buying on the signals right now. They update every 2 h."
+					: "Nothing to act on right now.", x, ty + 4, MUTED);
+			return;
+		}
+		Worth.Plan sel = null;
+		for (Worth.Plan q : list) if (q.id().equals(worthSel)) sel = q;
+		if (sel == null) {
+			sel = list.get(0);
+			worthSel = sel.id();
+		}
+		int tableH = Math.max(60, (int) (h * 0.5));
+		List<Row> rows = new ArrayList<>();
+		for (Worth.Plan q : list) {
+			boolean isSel = q.id().equals(worthSel), buy = q.buyAt() > 0;
+			String typical = q.typical() == null ? "?" : String.format(Locale.ROOT, "%+.1f%%", q.typical() * 100);
+			String won = q.win() == null ? "-" : Math.round(q.win() * 100) + "%";
+			final String id = q.id();
+			rows.add(new Row(new String[]{q.name(), Worth.label(q.verdict()), buy ? fmt(q.buyAt()) : "-", fmt(q.sellAt()),
+					Worth.holdText(q), typical, won},
+					new int[]{isSel ? ORANGE : 0, verdictColor(q.verdict()), 0, 0, INK, q.typical() == null ? MUTED : q.typical() > 0 ? GREEN : RED,
+							q.win() == null ? MUTED : q.win() >= 0.55 ? GREEN : q.win() < 0.45 ? RED : 0},
+					letter(q.type()), typeColor(q.type()), () -> worthSel = id));
+		}
+		table(p, x, ty, w, tableH, new Col[]{new Col("Product", 0.30, false), new Col("Verdict", 0.13, false), new Col("Buy at", 0.12, true),
+				new Col("Sell at", 0.12, true), new Col("Hold", 0.09, true), new Col("Typical", 0.12, true), new Col("Won", 0.10, true)}, rows,
+				"Typical / Won = how this kind of signal did last week when held that long, after tax");
+		worthDetail(p, x, ty + tableH + 4, w, h - tableH - 19, sel, sj);
+	}
+
+	private static int verdictColor(Worth.Verdict v) {
+		return switch (v) {
+			case BUY -> GREEN;
+			case MAYBE -> 0xFFB8960C;
+			case SKIP -> MUTED;
+			case HOLD -> 0xFF3D8BD9;
+			case SELL -> RED;
+		};
+	}
+
+	private static void worthDetail(Highlight.Painter p, int x, int y, int w, int h, Worth.Plan q, JsonObject sj) {
+		p.fill(x, y - 2, x + w, y - 1, LINE);
+		String head = q.name() + ": " + Worth.label(q.verdict());
+		p.text(FcfPanel.fit(head, w), x, y + 1, verdictColor(q.verdict()));
+		int ly = y + 12;
+		if (q.buyAt() > 0 && q.verdict() != Worth.Verdict.SKIP) {
+			String plan = String.format(Locale.ROOT, "Buy order at %s → sell offer at %s (%+.1f%% after tax) · hold ~%s, give up after %dh",
+					fmt(q.buyAt()), fmt(q.sellAt()), q.edge() * 100, Worth.holdText(q), q.maxHoldH());
+			p.text(FcfPanel.fit(plan, w), x, ly, INK);
+			ly += 10;
+		}
+		p.text(FcfPanel.fit("• " + q.why(), w), x, ly, MUTED);
+		ly += 10;
+		p.text(FcfPanel.fit("• " + q.exit(), w), x, ly, MUTED);
+		ly += 10;
+		if (q.buyAt() > 0 && q.verdict() != Worth.Verdict.SKIP) {
+			double budget = FlipPanel.budget();
+			long qty = (long) Math.max(0, Math.min(budget / Math.max(1, q.buyAt()), Market.MAX_ORDER));
+			String size = qty < 1 ? "Your flip budget is below one unit."
+					: String.format(Locale.ROOT, "With your %s flip budget: up to %,d units · if it reaches the target ≈ +%s",
+							fmt(budget), qty, fmt(qty * q.buyAt() * q.edge()));
+			p.text(FcfPanel.fit(size, w), x, ly, INK);
+			ly += 10;
+		}
+		ly += 3;
+		String b1 = "Open " + q.name() + " in Bazaar";
+		final String id = q.id(), name = q.name();
+		final double target = q.sellAt();
+		final boolean buy = q.buyAt() > 0;
+		button(p, x, ly - 3, x + w(b1) + 10, ly + 10, b1, true, () -> {
+			on = false;
+			if (buy) FlipPanel.pick(id, name, "Mispricing", target);
+			else FlipPanel.pick(id, name);
+		});
+		int bx = x + w(b1) + 13;
+		boolean watched = bazaarList().contains(id);
+		String b2 = watched ? "Watching" : "+ Watch";
+		button(p, bx, ly - 3, bx + w(b2) + 10, ly + 10, b2, false, () -> {
+			if (!bazaarList().contains(id)) {
+				List<String> l = bazaarList();
+				l.add(id);
+				cfg.bazaarWatch = l;
+				cfg.save();
+			}
+		});
+		ly += 14;
+		sparkChart(p, x, ly, w, y + h - ly, sj, id, q.other());
 	}
 
 	// ---------------------------------------------------------------- bazaar signals (misprices, correlations)

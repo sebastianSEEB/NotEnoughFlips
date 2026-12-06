@@ -79,6 +79,7 @@ def test_pair_laggard():
     out = analyse(series, live, STEP)
     pair = [s for s in out["signals"] if s["type"] == "pair"]
     assert pair and pair[0]["id"] == "A" and pair[0]["other"] == "B", out["signals"]
+    assert 0 < pair[0]["hold_h"] <= 96, pair[0]                      # 2 × the gap's half-life, for the Worth it? tab
 
 
 def test_follower():
@@ -98,6 +99,7 @@ def test_follower():
     assert lead and lead[0]["a"] == "A" and lead[0]["b"] == "B", out["correlations"][:3]
     fol = [s for s in out["signals"] if s["type"] == "follow"]
     assert fol and fol[0]["id"] == "B" and fol[0]["action"] == "buy" and fol[0]["edge"] > 0.05, out["signals"]
+    assert fol[0]["hold_h"] == round(2 * STEP / 3_600_000, 1)
 
 
 def test_craft_ratio():

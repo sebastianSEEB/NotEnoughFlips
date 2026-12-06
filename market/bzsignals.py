@@ -443,7 +443,7 @@ def analyse(series: dict[str, list[tuple]], live: dict[str, dict], step_ms: int,
         signals.append(_sig("pair", cheap, nm(cheap), "prefer", cost, target, edge, "low", z,
                             units_h(cheap), why, f"{nm(cheap)} lags {nm(rich)}",
                             f"If you need one of the two, buy {nm(cheap)} now, it's the cheaper of the pair",
-                            other=rich, rho=c["rho"]))
+                            other=rich, rho=c["rho"], hold_h=2 * half))
 
     # 3) lead-lag: B follows A (only when the history is fresh: the lead move must be the latest one)
     fresh = now_ms / step_ms - (last_bucket + 1) <= 1.5
@@ -477,11 +477,13 @@ def analyse(series: dict[str, list[tuple]], live: dict[str, dict], step_ms: int,
                 continue
             signals.append(_sig("follow", b, nm(b), "buy", cost, target, edge, "medium" if c["rho"] >= 0.6 else "low",
                                 move / sd, units_h(b), why, f"{nm(b)} may follow {nm(a)} up",
-                                f"Buy order at {_c(cost)} before it follows (~{exp * 100:.0f}% expected)", other=a, rho=c["rho"]))
+                                f"Buy order at {_c(cost)} before it follows (~{exp * 100:.0f}% expected)", other=a, rho=c["rho"],
+                                hold_h=2 * step_ms / 3_600_000))
         elif exp < -MIN_MOVE:
             signals.append(_sig("follow", b, nm(b), "sell", l["sell"], l["sell"] * (1 + exp), -exp, "medium" if c["rho"] >= 0.6 else "low",
                                 move / sd, units_h(b), why, f"{nm(b)} may follow {nm(a)} down",
-                                f"Sell {nm(b)} you hold before it follows (~{exp * 100:.0f}% expected)", other=a, rho=c["rho"]))
+                                f"Sell {nm(b)} you hold before it follows (~{exp * 100:.0f}% expected)", other=a, rho=c["rho"],
+                                hold_h=2 * step_ms / 3_600_000))
 
     # 4) recipe ratio (compression)
     for out, (ing, k) in (recipes or {}).items():
@@ -552,13 +554,16 @@ def _c(v: float) -> str:
     return f"{v:.1f}"
 
 
-def _sig(kind, pid, name, action, price, target, edge, conf, z, units_h, why, title, text, other=None, rho=None) -> dict:
+def _sig(kind, pid, name, action, price, target, edge, conf, z, units_h, why, title, text, other=None, rho=None,
+         hold_h=None) -> dict:
     d = {"type": kind, "id": pid, "name": name, "action": action, "price": round(price, 2), "target": round(target, 2),
          "edge": round(edge, 4), "conf": conf, "z": round(z, 2), "units_h": round(units_h, 1), "title": title, "text": text, "why": why}
     if other:
         d["other"] = other
     if rho is not None:
         d["rho"] = round(rho, 3)
+    if hold_h is not None:                               # how long the correlation says the move takes to play out
+        d["hold_h"] = round(hold_h, 1)
     return d
 
 
