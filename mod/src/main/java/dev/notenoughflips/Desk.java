@@ -762,7 +762,7 @@ final class Desk {
 	 */
 	private static void holdings(Highlight.Painter p, int x, int y, int w, int h) {
 		int cx = x;
-		for (String[] f : new String[][]{{"all", "All"}, {"ah", "Auction House"}, {"bz", "Bazaar"}, {"mis", "Mispricing"}}) {
+		for (String[] f : new String[][]{{"all", "All"}, {"ah", "Auction House"}, {"bz", "Bazaar"}, {"craft", "Crafted"}, {"mis", "Mispricing"}}) {
 			final String id = f[0];
 			cx = chip(p, cx, y, f[1], holdFilter.equals(id), () -> { holdFilter = id; page = 0; });
 		}
@@ -771,10 +771,13 @@ final class Desk {
 		double open = 0, unreal = 0;
 		for (ProfitLog.Lot lot : ProfitLog.openLots()) {
 			Holdings.Plan plan = Holdings.forBuy(lot.ts(), lot.item());
-			boolean ah = "AH".equals(lot.market());
+			boolean craft = "CRAFT".equals(lot.market());
+			String cid = craft ? idFor(lot.item(), plan) : null;
+			boolean ah = "AH".equals(lot.market()) || craft && (cid == null || data.live(cid) == null);   // crafted: sold where it trades
 			boolean keep = switch (holdFilter) {
 				case "ah" -> ah;
 				case "bz" -> !ah;
+				case "craft" -> craft;
 				case "mis" -> plan != null && "Mispricing".equals(plan.source);
 				default -> true;
 			};
@@ -804,7 +807,7 @@ final class Desk {
 				pc = pr >= 1 ? GREEN : pr >= 0 ? YELLOW : RED;
 			}
 			long ageH = (System.currentTimeMillis() - lot.ts()) / 3_600_000L;
-			String why = plan == null ? (ah ? "AH buy" : "bazaar buy") : plan.source;
+			String why = plan != null ? plan.source : craft ? "crafted" : ah ? "AH buy" : "bazaar buy";
 			final String name = Holdings.norm(lot.item()).isEmpty() ? lot.item() : lot.item().replaceAll("§.", "");
 			rows.add(new Row(new String[]{name, why, fmtQty(lot.qty()), fmt(cost), now == null ? "…" : fmt(now),
 					target == null ? "-" : fmt(target), prog, ifSold == null ? "-" : signed(ifSold), ageH < 48 ? ageH + "h" : (ageH / 24) + "d"},

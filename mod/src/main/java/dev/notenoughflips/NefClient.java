@@ -171,6 +171,11 @@ public final class NefClient implements ClientModInitializer {
 					// not in SkyBlock
 				}
 			}
+			try {
+				CraftLog.tick(config);                                 // crafted items: cost of goods for the profit tracker
+			} catch (RuntimeException e) {
+				System.err.println("[NEF] craft log: " + e);
+			}
 			boolean inWorld = client.player != null;
 			if (inWorld && !wasInWorld[0]) ProfitLog.startSession();     // joined a server: new session
 			wasInWorld[0] = inWorld;

@@ -917,7 +917,7 @@ final class FlipPanel {
 			double pct = f.cost() > 0 ? f.profit() / f.cost() * 100 : 0;
 			String right = String.format(Locale.ROOT, "%s%s %+.0f%%", f.profit() >= 0 ? "+" : "", HudFormatter.fmt(f.profit()), pct);
 			String held = f.buyTs() > 0 ? " · held " + ProfitLog.ago(f.ts() - f.buyTs()) : "";
-			String detail = "paid " + HudFormatter.fmt(f.cost()) + " → got " + HudFormatter.fmt(f.got()) + held;
+			String detail = (f.crafted() ? "crafted, cost of goods " : "paid ") + HudFormatter.fmt(f.cost()) + " → got " + HudFormatter.fmt(f.got()) + held;
 			final String item = f.item().replaceAll("[^A-Za-z0-9 '()\\-]", "").trim();
 			final boolean ah = "AH".equals(f.market());
 			row(p, x, y, w, f.item(), right, f.profit() >= 0 ? GOOD : BAD, detail, () -> { if (ah) Cmd.ahSearch(item); else Cmd.bazaar(item); });

@@ -28,11 +28,16 @@ import net.fabricmc.loader.api.FabricLoader;
  *                "[Bazaar] Claimed <n> coins from selling <q>x <item> at …"  (sell offer)
  *
  * A flip = a sale matched to a recorded buy. Realized profit = what you got − what that quantity cost you.
+ *
+ * Crafts ({@link CraftLog}) add two kinds of line: USE takes the ingredients out of what you hold (first in, first
+ * out, so the buys they came from stop showing as held), and CRAFT adds the output as something you hold at its cost
+ * of goods (the ingredients' real buy prices, market price for any you didn't buy). Selling it later is then booked as
+ * revenue − COGS = profit, like any flip.
  */
 final class ProfitLog {
 	record Trade(long ts, String side, String market, String item, double qty, double coins) {}
 
-	record Flip(long ts, String item, double qty, double cost, double got, String market, long buyTs) {
+	record Flip(long ts, String item, double qty, double cost, double got, String market, long buyTs, boolean crafted) {
 		double profit() {
 			return got - cost;
 		}
@@ -177,16 +182,21 @@ final class ProfitLog {
 		sorted.sort((a, b) -> Long.compare(a.ts(), b.ts()));
 		for (Trade t : sorted) {
 			String k = t.item().toLowerCase(Locale.ROOT);
-			if ("BUY".equals(t.side())) {
-				if (t.qty() > 0) lots.computeIfAbsent(k, x -> new ArrayDeque<>()).add(new double[]{t.qty(), t.coins() / t.qty(), t.ts()});
+			if (isLot(t)) {
+				if (t.qty() > 0) lots.computeIfAbsent(k, x -> new ArrayDeque<>())
+						.add(new double[]{t.qty(), t.coins() / t.qty(), t.ts(), "CRAFT".equals(t.side()) ? 1 : 0});
 				continue;
 			}
 			Deque<double[]> q = lots.get(k);
 			double need = t.qty(), cost = 0, matched = 0;
 			long buyTs = 0;
+			boolean crafted = false;
 			while (q != null && need > 1e-9 && !q.isEmpty()) {
 				double[] lot = q.peekFirst();
-				if (buyTs == 0) buyTs = (long) lot[2];
+				if (buyTs == 0) {
+					buyTs = (long) lot[2];
+					crafted = lot[3] > 0;
+				}
 				double take = Math.min(need, lot[0]);
 				cost += take * lot[1];
 				matched += take;
@@ -194,13 +204,13 @@ final class ProfitLog {
 				lot[0] -= take;
 				if (lot[0] <= 1e-9) q.pollFirst();
 			}
-			if (t.ts() < from) continue;
+			if (t.ts() < from || "USE".equals(t.side())) continue;          // ingredients used up: no sale, no flip
 			if (matched <= 0) {
 				unmatched++;
 				continue;
 			}
 			double got = t.coins() * matched / t.qty();
-			flips.add(new Flip(t.ts(), t.item(), matched, cost, got, t.market(), buyTs));
+			flips.add(new Flip(t.ts(), t.item(), matched, cost, got, t.market(), buyTs, crafted));
 		}
 		double profit = 0;
 		Flip best = null;
@@ -234,7 +244,7 @@ final class ProfitLog {
 		sorted.sort((a, b) -> Long.compare(a.ts(), b.ts()));
 		for (Trade t : sorted) {
 			String k = t.item().toLowerCase(Locale.ROOT);
-			if ("BUY".equals(t.side())) {
+			if (isLot(t)) {
 				if (t.qty() > 0) lots.computeIfAbsent(k, x -> new ArrayDeque<>()).add(new Object[]{t.qty(), t.coins() / t.qty(), t.ts(), t.item(), t.market()});
 				continue;
 			}
@@ -253,6 +263,43 @@ final class ProfitLog {
 			for (Object[] l : q) out.add(new Lot((long) l[2], (String) l[3], (String) l[4], (double) l[0], (double) l[1]));
 		out.sort((a, b) -> Long.compare(b.ts(), a.ts()));
 		return out;
+	}
+
+	/** A line that adds something you hold: a buy, or a craft's output (at its cost of goods). */
+	static boolean isLot(Trade t) {
+		return "BUY".equals(t.side()) || "CRAFT".equals(t.side());
+	}
+
+	/**
+	 * Takes {@code qty} of an ingredient out of what you hold, oldest first, for a craft: logs a USE line and returns
+	 * {quantity that was in the log, what those cost}. The rest you farmed, had before the log, or pulled from sacks.
+	 */
+	static synchronized double[] use(String item, double qty, long ts) {
+		double[] c = costOf(openLots(), item, qty);
+		if (c[0] > 0) add(new Trade(ts, "USE", "CRAFT", item, c[0], c[1]));
+		return c;
+	}
+
+	/** Pure: {quantity covered, cost} of the oldest {@code qty} of an item among open lots (newest-first list). */
+	static double[] costOf(List<Lot> open, String item, double qty) {
+		String k = item.toLowerCase(Locale.ROOT);
+		List<Lot> mine = new ArrayList<>();
+		for (Lot l : open) if (l.item().toLowerCase(Locale.ROOT).equals(k)) mine.add(l);
+		mine.sort((a, b) -> Long.compare(a.ts(), b.ts()));
+		double need = qty, got = 0, cost = 0;
+		for (Lot l : mine) {
+			if (need <= 1e-9) break;
+			double take = Math.min(need, l.qty());
+			got += take;
+			cost += take * l.unitCost();
+			need -= take;
+		}
+		return new double[]{got, cost};
+	}
+
+	/** You crafted {@code qty} of an item that cost {@code cogs} in total: it's now held at that cost. */
+	static void crafted(String item, double qty, double cogs, long ts) {
+		if (qty > 0) add(new Trade(ts, "CRAFT", "CRAFT", item, qty, cogs));
 	}
 
 	/** Realized profit + flip count for one market ("AH" / "BZ") since `from`. */
@@ -327,7 +374,7 @@ final class ProfitLog {
 	static double[] volume(long from) {
 		double bz = 0, ah = 0;
 		for (Trade t : snapshot()) {
-			if (t.ts() < from) continue;
+			if (t.ts() < from || !"BUY".equals(t.side()) && !"SELL".equals(t.side())) continue;
 			if ("BZ".equals(t.market())) bz += Math.abs(t.coins());
 			else ah += Math.abs(t.coins());
 		}

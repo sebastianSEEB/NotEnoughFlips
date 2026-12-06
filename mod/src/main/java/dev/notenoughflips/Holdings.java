@@ -104,7 +104,7 @@ final class Holdings {
 		Map<String, double[]> out = new HashMap<>();
 		for (ProfitLog.Flip f : ProfitLog.summary(from).recent()) {
 			Plan p = forBuy(f.buyTs(), f.item());
-			String src = p != null ? p.source : "AH".equals(f.market()) ? "Other AH" : "Other bazaar";
+			String src = p != null ? p.source : f.crafted() ? "Crafts" : "AH".equals(f.market()) ? "Other AH" : "Other bazaar";
 			double[] v = out.computeIfAbsent(src, k -> new double[2]);
 			v[0] += f.profit();
 			v[1]++;

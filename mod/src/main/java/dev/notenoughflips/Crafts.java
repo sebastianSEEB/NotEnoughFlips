@@ -282,6 +282,29 @@ final class Crafts {
 	}
 
 	/** The whole list: every recipe priced, best profit per day first, top 150. */
+	/** Plain live prices (bazaar, NPC, lowest BIN; no AH sales data) for valuing ingredients, e.g. a craft's cost of goods. */
+	static Prices livePrices(DataClient data) {
+		if (data == null) return null;
+		return new Prices() {
+			public DataClient.Live bazaar(String id) {
+				return data.bazaarAll().get(id);
+			}
+
+			public double npc(String id) {
+				return NpcPrices.price(id);
+			}
+
+			public double lowestBin(String id) {
+				MarketBook.Item it = MarketBook.get(id);
+				return it == null ? 0 : it.lowest();
+			}
+
+			public double[] auction(String id) {
+				return null;
+			}
+		};
+	}
+
 	static JsonObject build(DataClient data, double budget) {
 		Map<String, double[]> published = new HashMap<>();             // AH sales data from the published list
 		JsonObject pub = data.craftFlips();
