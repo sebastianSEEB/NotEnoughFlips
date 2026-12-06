@@ -144,6 +144,11 @@ final class FlipPanel {
 			}
 			y += 19;
 			int bottom = maxY - 18;
+			String view = tab + "|" + cfg.bazaarSort + "|" + craftFromMine + "|" + cfg.craftMineOnly;
+			if (!view.equals(scrollView)) {                              // another tab or list: back to the top
+				scroll = 0;
+				scrollView = view;
+			}
 			y = switch (tab) {
 				case 0 -> ah(q, s, x, y, w, bottom);
 				case 1 -> bazaar(q, x, y, w, bottom);
@@ -154,6 +159,7 @@ final class FlipPanel {
 			y = footer(q, x, y + 2, w);
 		}
 		int h = Math.min(y + 3, maxY) - y0;
+		panelRect = new int[]{x, y0, x + w, y0 + h};
 		McStyle.panel(p, x, y0, x + w, y0 + h);
 		for (Runnable r : deferred) r.run();
 		hits.add(new Hit(x, y0, x + w, y0 + h, () -> {}));          // clicks inside the panel never reach the menu
@@ -327,14 +333,19 @@ final class FlipPanel {
 		}
 		y += 15;
 		// sort: profit/h (default), most profit per round, margin %, or busiest products (coins traded per hour)
-		int sx = optLabel(p, x, y, "Sort");
+		int sx = optLabel(p, x, y, "Sort"), sx0 = sx;
 		for (String[] so : Bazaar.SORTS) {
 			final String id = so[0];
+			if (sx + chipW(so[1]) > x + w - 2) {                         // wrap instead of running off the panel
+				sx = sx0;
+				y += 13;
+			}
 			chip(p, sx, y, so[1], id.equals(cfg.bazaarSort), () -> { cfg.bazaarSort = id; cfg.save(); });
 			sx += chipW(so[1]) + 2;
 		}
 		y += 15;
 		if ("spread".equals(cfg.bazaarSort)) return spreadList(p, x, y, w, bottom);
+		if ("essence".equals(cfg.bazaarSort)) return essenceList(p, x, y, w, bottom);
 		List<Market.BzFlip> list = Bazaar.sorted(cfg, data, budget(), cfg.bazaarSort);
 		double[] today = ProfitLog.marketTotal(ProfitLog.startOfDay(0), "BZ");
 		long age = Bazaar.snapshotAt() > 0 ? (System.currentTimeMillis() - Bazaar.snapshotAt()) / 60000 : -1;
@@ -346,7 +357,10 @@ final class FlipPanel {
 			p.text(FcfPanel.fit(data.bazaarAll().isEmpty() ? "Loading the bazaar…" : Bazaar.busy() ? "Ranking…" : "Nothing fits your budget", w - 2 * PAD), x + PAD, y, MUTED);
 			return y + 10;
 		}
-		for (int i = 0; i < list.size() && y + R2 <= bottom; i++) {
+		int first = scrollStart(list.size());
+		y = moreAbove(p, x, y, w, first);
+		int i = first;
+		for (; i < list.size() && y + R2 <= bottom; i++) {
 			Market.BzFlip f = list.get(i);
 			String name = Bazaar.name(f.id(), data);
 			String detail = String.format(Locale.ROOT, "%s× %s→%s · +%s · %s", HudFormatter.fmt((double) f.qty()),
@@ -364,6 +378,7 @@ final class FlipPanel {
 			row(p, x, y, w, name, rt, GOOD, detail, () -> copyBazaar(f, name));
 			y += R2;
 		}
+		y = moreBelow(p, x, y, w, list.size() - i);
 		p.text(FcfPanel.fit("click ×3: open/name · amount · price", w - 2 * PAD), x + PAD, y, DIM);
 		return y + 10;
 	}
@@ -378,7 +393,10 @@ final class FlipPanel {
 			p.text(FcfPanel.fit(data.bazaarAll().isEmpty() ? "Loading the bazaar…" : Bazaar.busy() ? "Ranking…" : "Nothing fits your budget", w - 2 * PAD), x + PAD, y, MUTED);
 			return y + 10;
 		}
-		for (int i = 0; i < list.size() && y + R2 <= bottom; i++) {
+		int first = scrollStart(list.size());
+		y = moreAbove(p, x, y, w, first);
+		int i = first;
+		for (; i < list.size() && y + R2 <= bottom; i++) {
 			Bazaar.Spread s = list.get(i);
 			String name = Bazaar.name(s.id(), data);
 			String detail = HudFormatter.fmt(s.order()) + "→" + HudFormatter.fmt(s.offer()) + " · "
@@ -390,7 +408,77 @@ final class FlipPanel {
 			row(p, x, y, w, (s.manipulated() ? "[!] " : "") + name, "+" + HudFormatter.fmt(s.score()) + "/h", col, detail, click);
 			y += R2;
 		}
+		y = moreBelow(p, x, y, w, list.size() - i);
 		p.text(FcfPanel.fit("whole spread × every sale: a ceiling, not what you'll make", w - 2 * PAD), x + PAD, y, DIM);
+		return y + 10;
+	}
+
+	/** The "Essence" sort: every essence, best to flip first, with the best one spelled out on top. */
+	private static int essenceList(Highlight.Painter p, int x, int y, int w, int bottom) {
+		List<Bazaar.Essence> list = Bazaar.essences(cfg, data, budget());
+		long secs = Bazaar.snapshotAt() > 0 ? (System.currentTimeMillis() - Bazaar.snapshotAt()) / 1000 : -1;
+		section(p, x, y, w, "Essence flips", secs >= 0 ? "live " + secs + "s" : "");
+		y += 11;
+		if (list.isEmpty()) {
+			p.text(FcfPanel.fit("Loading the bazaar…", w - 2 * PAD), x + PAD, y, MUTED);
+			return y + 10;
+		}
+		Bazaar.Essence top = list.get(0);
+		String best = top.flip() != null
+				? "Best: " + Bazaar.name(top.id(), data) + " · +" + HudFormatter.fmt(top.perHour()) + "/h"
+				: "No essence is worth flipping right now";
+		p.text(FcfPanel.fit(best, w - 2 * PAD), x + PAD, y, top.flip() != null ? GOOD : WARN);
+		y += 12;
+		int first = scrollStart(list.size());
+		y = moreAbove(p, x, y, w, first);
+		int i = first;
+		for (; i < list.size() && y + R2 <= bottom; i++) {
+			Bazaar.Essence e = list.get(i);
+			String name = Bazaar.name(e.id(), data).replace(" Essence", "");
+			String detail = "order " + HudFormatter.fmt(e.order()) + " → offer " + HudFormatter.fmt(e.offer()) + " · "
+					+ (e.each() >= 0 ? "+" : "") + HudFormatter.fmt(e.each()) + " ea ("
+					+ String.format(Locale.ROOT, "%.1f%%", e.pct() * 100) + ") · " + HudFormatter.fmt(e.soldPerHour()) + " sold/h";
+			String right = e.flip() != null ? "+" + HudFormatter.fmt(e.perHour()) + "/h" : e.each() > 0 ? "slow" : "no profit";
+			int col = e.flip() != null ? (i == 0 ? GOOD : TEXT) : MUTED;
+			final String full = Bazaar.name(e.id(), data);
+			Runnable click = e.flip() != null ? () -> copyBazaar(e.flip(), full) : () -> Cmd.bazaar(full);
+			row(p, x, y, w, (i == 0 && e.flip() != null ? "★ " : "") + name, right, col, detail, click);
+			y += R2;
+		}
+		y = moreBelow(p, x, y, w, list.size() - i);
+		p.text(FcfPanel.fit("/h counts the other flippers · ea is after tax", w - 2 * PAD), x + PAD, y, DIM);
+		return y + 10;
+	}
+
+	// ------------------------------------------------------------------ scrolling (mouse wheel over the panel)
+	private static int scroll;
+	private static String scrollView = "";
+	private static int[] panelRect = {0, 0, 0, 0};
+
+	/** The mouse wheel turned over the screen: scrolls the open list when the mouse is over the panel. */
+	static boolean scrolled(double mx, double my, double amount) {
+		if (!open || amount == 0) return false;
+		int[] r = panelRect;
+		if (mx < r[0] || mx > r[2] || my < r[1] || my > r[3]) return false;
+		scroll = Math.max(0, scroll + (amount < 0 ? 1 : -1));
+		return true;
+	}
+
+	/** Where a list starts after scrolling (never past its last row). */
+	private static int scrollStart(int size) {
+		scroll = Math.max(0, Math.min(scroll, Math.max(0, size - 1)));
+		return scroll;
+	}
+
+	private static int moreAbove(Highlight.Painter p, int x, int y, int w, int hidden) {
+		if (hidden <= 0) return y;
+		p.text(FcfPanel.fit("▲ " + hidden + " above (scroll up)", w - 2 * PAD), x + PAD, y, DIM);
+		return y + 10;
+	}
+
+	private static int moreBelow(Highlight.Painter p, int x, int y, int w, int hidden) {
+		if (hidden <= 0) return y;
+		p.text(FcfPanel.fit("▼ " + hidden + " more (scroll down)", w - 2 * PAD), x + PAD, y, DIM);
 		return y + 10;
 	}
 
@@ -526,8 +614,12 @@ final class FlipPanel {
 			p.text(FcfPanel.fit("Over your " + HudFormatter.fmt(budget) + "/flip budget:", w - 2 * PAD), x + PAD, y, WARN);
 			y += 10;
 		}
-		for (JsonObject r : fit) {
+		int first = scrollStart(fit.size());
+		y = moreAbove(p, x, y, w, first);
+		int shown = first;
+		for (JsonObject r : fit.subList(first, fit.size())) {
 			if (y + R2 > bottom) break;
+			shown++;
 			String item = FcfPanel.str(r, "item");
 			String name = FcfPanel.str(r, "name");
 			String where = FcfPanel.str(r, "where");
@@ -575,6 +667,7 @@ final class FlipPanel {
 				}
 			}
 		}
+		y = moreBelow(p, x, y, w, fit.size() - shown);
 		if (unsure > 0 && y + 20 <= bottom) {
 			p.text(FcfPanel.fit(unsure + " more need an unlock it can't check (Recipes: all)", w - 2 * PAD), x + PAD, y, DIM);
 			y += 10;
@@ -617,10 +710,17 @@ final class FlipPanel {
 			p.text(FcfPanel.fit("Nothing you have crafts into something worth more", w - 2 * PAD), x + PAD, y, MUTED);
 			return y + 10;
 		}
+		List<JsonObject> rows = new ArrayList<>();
 		for (JsonElement e : arr) {
-			if (y + R2 > bottom) break;
 			JsonObject r = e.getAsJsonObject();
-			if (cfg.craftMineOnly && !"yes".equals(unlocked(r))) continue;
+			if (!cfg.craftMineOnly || "yes".equals(unlocked(r))) rows.add(r);
+		}
+		int first = scrollStart(rows.size());
+		y = moreAbove(p, x, y, w, first);
+		int shown = first;
+		for (JsonObject r : rows.subList(first, rows.size())) {
+			if (y + R2 > bottom) break;
+			shown++;
 			String item = FcfPanel.str(r, "item"), name = FcfPanel.str(r, "name"), where = FcfPanel.str(r, "where");
 			long n = (long) FcfPanel.d(r, "can_make");
 			String detail = n + "× · +" + HudFormatter.fmt(FcfPanel.d(r, "gain")) + " each vs selling the materials ("
@@ -650,6 +750,7 @@ final class FlipPanel {
 				}
 			}
 		}
+		y = moreBelow(p, x, y, w, rows.size() - shown);
 		p.text(FcfPanel.fit("+total = gain × what sells in a day; materials at what they'd sell for", w - 2 * PAD), x + PAD, y, DIM);
 		return y + 10;
 	}

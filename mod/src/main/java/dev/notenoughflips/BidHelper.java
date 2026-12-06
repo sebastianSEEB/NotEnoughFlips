@@ -100,6 +100,14 @@ final class BidHelper {
 					System.err.println("[NEF] chart: " + e);
 				}
 			});
+			ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, horizontal, vertical) -> {
+				try {
+					return !FlipPanel.scrolled(mx, my, vertical);              // the wheel over the FLIP panel scrolls its list
+				} catch (RuntimeException e) {
+					System.err.println("[NEF] scroll: " + e);
+					return true;
+				}
+			});
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
 				try {
 					Experiments.clicked(s, event.x(), event.y());                   // only notes the click, never takes it

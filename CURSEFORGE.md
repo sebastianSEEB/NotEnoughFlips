@@ -22,10 +22,10 @@ Sales that look manipulated, such as sudden pumps or buyouts, are left out of th
 
 ## Flipping
 
-Press E and click FLIP, to the right of your inventory. The panel has five tabs:
+Press E and click FLIP, to the right of your inventory. Scroll its lists with the mouse wheel. The panel has five tabs:
 
 - **AH:** auction flips, priced at what the item really sells for rather than at one lucky sale.
-- **Bazaar:** live order flips. Profit per hour counts how often your order would be outbid, so a product where you'd lose the top spot every few seconds doesn't look like easy money. The Spread sort uses the formula other bazaar tools use, and each row says whether NEF's stricter list agrees.
+- **Bazaar:** live order flips. Profit per hour counts how often your order would be outbid, so a product where you'd lose the top spot every few seconds doesn't look like easy money. The Spread sort uses the formula other bazaar tools use, and each row says whether NEF's stricter list agrees. The Essence sort ranks every essence by what it makes an hour, best first.
 - **Craft:** recipes that sell for more than the ingredients cost (more below).
 - **Snipe:** everything that can be sniped right now.
 - **Profit:** what you made this session (with profit per hour), today and this week, and every AH flip with what you paid, what you got after fees and how long you held it.

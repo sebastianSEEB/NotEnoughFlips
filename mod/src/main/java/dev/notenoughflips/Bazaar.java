@@ -154,7 +154,8 @@ final class Bazaar {
 	}
 
 	/** Sort orders for the Best flips list: id, chip label. "spread" = SkyCofl's public formula, every product. */
-	static final String[][] SORTS = {{"hour", "/hour"}, {"profit", "Profit"}, {"pct", "%"}, {"volume", "Volume"}, {"spread", "Spread"}};
+	static final String[][] SORTS = {{"hour", "/hour"}, {"profit", "Profit"}, {"pct", "%"}, {"volume", "Volume"}, {"spread", "Spread"},
+			{"essence", "Essence"}};
 
 	static final double SPREAD_FEE = 0.0125;   // sell-side fee the spread ranking assumes
 
@@ -164,6 +165,50 @@ final class Bazaar {
 	 * is over 2× its 7-day level (1.5× for items over 7.5M). nef = null when NEF's own list has it too, else why not.
 	 */
 	record Spread(String id, double order, double offer, double weekly, double score, boolean manipulated, String nef, Market.BzFlip flip) {}
+
+	/**
+	 * One essence for the Essence view: buy order price, sell offer price, what one round makes per essence after tax,
+	 * how many sell an hour, and NEF's full flip (null when it isn't worth doing).
+	 */
+	record Essence(String id, double order, double offer, double each, double pct, double soldPerHour, Market.BzFlip flip) {
+		double perHour() {
+			return flip == null ? 0 : flip.profitPerHour();
+		}
+	}
+
+	/** Pure: one essence row from its live prices (order = highest buy order, offer = lowest sell offer). */
+	static Essence essence(String id, double order, double offer, double buyWeek, double sellWeek, double taxPct, Market.BzFlip flip) {
+		double each = offer - order - offer * taxPct / 100.0;
+		double pct = order > 0 ? each / order : 0;
+		return new Essence(id, order, offer, each, pct, Math.min(buyWeek, sellWeek) / 168.0, flip);
+	}
+
+	/** Pure: best first: NEF's profit per hour, then (for ones it wouldn't flip) the margin per essence. */
+	static void rankEssences(List<Essence> list) {
+		list.sort((a, b) -> a.perHour() != b.perHour() ? Double.compare(b.perHour(), a.perHour()) : Double.compare(b.each(), a.each()));
+	}
+
+	private static volatile List<Essence> essences = List.of();
+	private static volatile long essencesAt = -2;
+
+	/** Every essence on the bazaar, ranked (worked out again when the bazaar refreshes). */
+	static List<Essence> essences(NefConfig cfg, DataClient data, double budget) {
+		long at = snapshotAt();
+		if (at == essencesAt && !essences.isEmpty()) return essences;
+		List<Essence> out = new ArrayList<>();
+		for (Map.Entry<String, DataClient.Live> e : data.bazaarAll().entrySet()) {
+			if (!e.getKey().startsWith("ESSENCE_")) continue;
+			DataClient.Live l = e.getValue();
+			if (l.buy() <= 0 || l.sell() <= 0) continue;
+			Market.BzFlip f = flip(cfg, e.getKey(), l, budget);
+			out.add(essence(e.getKey(), l.sell(), l.buy(), l.buyWeek(), l.sellWeek(), cfg.bazaarTaxPercent,
+					f != null && f.profitPerHour() > 0 ? f : null));
+		}
+		rankEssences(out);
+		essences = out;
+		essencesAt = at;
+		return out;
+	}
 
 	/** Pure: the spread score per hour. */
 	static double spreadScore(double order, double offer, double weekly) {

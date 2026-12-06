@@ -90,4 +90,22 @@ class BazaarSpreadTest {
 			assertEquals(5, l.ts());
 		}
 	}
+
+	private static Market.BzFlip perHour(String id, double h) {
+		return new Market.BzFlip(id, 1, 2, 1, 0.1, 1, 1, 1, 1, 1, 1, h, 0, 0, 0, 0, null);
+	}
+
+	@Test
+	void essencesRankBestFirst() {
+		Bazaar.Essence wither = Bazaar.essence("ESSENCE_WITHER", 2000, 2400, 700_000, 600_000, 1.25, perHour("ESSENCE_WITHER", 900_000));
+		Bazaar.Essence ice = Bazaar.essence("ESSENCE_ICE", 500, 700, 100_000, 90_000, 1.25, null);
+		Bazaar.Essence gold = Bazaar.essence("ESSENCE_GOLD", 1000, 1300, 200_000, 150_000, 1.25, perHour("ESSENCE_GOLD", 1_400_000));
+		assertEquals(2400 - 2000 - 30, wither.each(), 1e-9, "the offer minus the order minus 1.25 % tax");
+		assertEquals(600_000 / 168.0, wither.soldPerHour(), 1e-9, "the slower side of the market");
+		java.util.List<Bazaar.Essence> list = new java.util.ArrayList<>(java.util.List.of(ice, wither, gold));
+		Bazaar.rankEssences(list);
+		assertEquals("ESSENCE_GOLD", list.get(0).id());
+		assertEquals("ESSENCE_WITHER", list.get(1).id());
+		assertEquals("ESSENCE_ICE", list.get(2).id(), "not worth flipping: last");
+	}
 }
