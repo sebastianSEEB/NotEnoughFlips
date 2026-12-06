@@ -52,7 +52,7 @@ final class CraftLog {
 			before = null;
 			return;
 		}
-		Screen s = mc.screen;
+		Screen s = BidHelper.currentScreen();
 		boolean open = s != null && craftMenu(s.getTitle().getString());
 		if (open) {
 			if (before == null) before = count(mc);                       // just opened: what you had
