@@ -13,6 +13,11 @@ import java.util.Locale;
  * hold it and when to give up. The hold time comes from the backtest (tools/backtest_signals.py: how signals of the
  * same kind and confidence did when held 6/12/24/48 h, no look-ahead) and, for correlation signals, from how fast the
  * gap closed before (pair half-life, lead-lag delay). Pure logic, no game classes, so it is unit tested.
+ *
+ * The ML model (tools/bz_ml.py → bz_ml.json) adds its own view: for each product and hold time, the typical return and
+ * the chance of a profit. It is shown on every row, and it decides the verdict only for hold times where it beat both
+ * buying everything and the rule signals on weeks it never trained on ("use"). Products only the model likes are
+ * added as their own rows.
  */
 final class Worth {
 	private Worth() {}
@@ -27,7 +32,10 @@ final class Worth {
 	 */
 	record Plan(String id, String name, String type, Verdict verdict, double buyAt, double sellAt, double stop,
 			double edge, int holdH, int maxHoldH, Double typical, Double win, int trades, String conf, Double rho,
-			String other, String why, String exit) {}
+			String other, String why, String exit, Ml ml) {}
+
+	/** The ML model's view of one product at one hold time. {@code used}: it decides the verdict (it passed its test). */
+	record Ml(String horizon, double ret, double prob, boolean used, boolean pick) {}
 
 	/** One backtest row: return and win rate for signals of one kind held for {@code hours}. */
 	record Stat(int hours, double median, double win, int n) {}
@@ -35,25 +43,43 @@ final class Worth {
 	static final int MIN_TRADES = 8;
 	static final String[] HORIZONS = {"6h", "12h", "24h", "48h"};
 
-	private static JsonObject lastSig, lastBt;
+	private static JsonObject lastSig, lastBt, lastMl;
 	private static List<Plan> lastPlans = List.of();
 
-	/** Cached per (signals, backtest) pair: both refresh every 10-60 min but the desk paints every frame. */
-	static synchronized List<Plan> plans(JsonObject signals, JsonObject backtest) {
-		if (signals != lastSig || backtest != lastBt) {
-			lastPlans = build(signals, backtest);
+	/** Cached per (signals, backtest, model) triple: they refresh every 10-60 min but the desk paints every frame. */
+	static synchronized List<Plan> plans(JsonObject signals, JsonObject backtest, JsonObject ml) {
+		if (signals != lastSig || backtest != lastBt || ml != lastMl) {
+			lastPlans = build(signals, backtest, ml);
 			lastSig = signals;
 			lastBt = backtest;
+			lastMl = ml;
 		}
 		return lastPlans;
 	}
 
 	static List<Plan> build(JsonObject signals, JsonObject backtest) {
+		return build(signals, backtest, null);
+	}
+
+	static List<Plan> build(JsonObject signals, JsonObject backtest, JsonObject ml) {
 		List<Plan> out = new ArrayList<>();
-		if (signals == null || !signals.has("signals")) return out;
-		for (JsonElement e : signals.getAsJsonArray("signals")) {
-			Plan p = plan(e.getAsJsonObject(), backtest);
-			if (p != null) out.add(p);
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		if (signals != null && signals.has("signals")) {
+			for (JsonElement e : signals.getAsJsonArray("signals")) {
+				Plan p = plan(e.getAsJsonObject(), backtest);
+				if (p == null) continue;
+				p = withMl(p, ml);
+				out.add(p);
+				seen.add(p.id());
+			}
+		}
+		JsonObject names = signals != null && signals.has("names") && signals.get("names").isJsonObject() ? signals.getAsJsonObject("names") : null;
+		if (ml != null && ml.has("items")) {
+			for (var en : ml.getAsJsonObject("items").entrySet()) {
+				if (seen.contains(en.getKey())) continue;
+				Plan p = mlPlan(en.getKey(), names == null ? null : s(names, en.getKey()), en.getValue().getAsJsonObject(), ml);
+				if (p != null) out.add(p);
+			}
 		}
 		out.sort(Comparator.comparingInt((Plan p) -> p.verdict().ordinal()).thenComparing(Comparator.comparingDouble(Worth::score).reversed()));
 		return out;
@@ -79,7 +105,7 @@ final class Worth {
 			return new Plan(id, name, type, "sell".equals(action) ? Verdict.SELL : Verdict.SKIP, price, target, 0, edge, 0, 0,
 					null, null, 0, conf, rho, other,
 					"A group of related items moved together: that's news, not a mispricing",
-					"sell".equals(action) ? "If you hold it, this is a good moment to sell" : "Wait until it settles before buying");
+					"sell".equals(action) ? "If you hold it, this is a good moment to sell" : "Wait until it settles before buying", null);
 		}
 		if (!buySide) return sellPlan(id, name, type, action, price, target, edge, conf, rho, other, sigHold, stats);
 
@@ -115,7 +141,7 @@ final class Worth {
 				: String.format(Locale.ROOT, "Sell offer at %s. Not filled after ~%dh: sell 1%% under the lowest offer. After %dh or below %s: sell instantly",
 						HudFormatter.fmt(target), hold, max, HudFormatter.fmt(stop));
 		return new Plan(id, name, type, v, price, target, stop, edge, hold, max, best == null ? null : best.median(),
-				best == null ? null : best.win(), best == null ? 0 : best.n(), conf, rho, other, why, exit);
+				best == null ? null : best.win(), best == null ? 0 : best.n(), conf, rho, other, why, exit, null);
 	}
 
 	/** Rich / follow-down signals: don't buy, and tell a holder whether waiting paid off before selling. */
@@ -137,7 +163,92 @@ final class Worth {
 				? String.format(Locale.ROOT, "If you hold some: keep it ~%dh, then sell offer near %s", hold, HudFormatter.fmt(price))
 				: "If you hold some: sell now (offer near " + HudFormatter.fmt(price) + "), it's back to ~" + HudFormatter.fmt(target) + " after";
 		return new Plan(id, name, type, v, 0, price, 0, edge, hold, hold, peak == null ? null : -peak.median(),
-				peak == null ? null : peak.win(), peak == null ? 0 : peak.n(), conf, rho, other, why, exit);
+				peak == null ? null : peak.win(), peak == null ? 0 : peak.n(), conf, rho, other, why, exit, null);
+	}
+
+	// ---------------------------------------------------------------- the ML model
+
+	static final String[] ML_H = {"6h", "12h", "24h", "48h"};
+
+	/** The model's hold time closest to {@code hours}. */
+	static String mlHorizon(int hours) {
+		String best = "24h";
+		int bd = Integer.MAX_VALUE;
+		for (String h : ML_H) {
+			int d = Math.abs(Integer.parseInt(h.substring(0, h.length() - 1)) - hours);
+			if (d < bd) {
+				bd = d;
+				best = h;
+			}
+		}
+		return best;
+	}
+
+	static boolean mlUsed(JsonObject ml, String h) {
+		JsonObject hz = ml == null || !ml.has("horizons") ? null : ml.getAsJsonObject("horizons");
+		JsonObject o = hz == null || !hz.has(h) ? null : hz.getAsJsonObject(h);
+		return o != null && o.has("use") && o.get("use").getAsBoolean();
+	}
+
+	/** The model's numbers for one product at hold time h, or null. */
+	static Ml mlFor(JsonObject ml, String id, String h) {
+		if (ml == null || !ml.has("items")) return null;
+		JsonObject items = ml.getAsJsonObject("items");
+		if (!items.has(id)) return null;
+		JsonObject it = items.getAsJsonObject(id);
+		if (!it.has("h") || !it.getAsJsonObject("h").has(h)) return null;
+		var a = it.getAsJsonObject("h").getAsJsonArray(h);
+		JsonObject hz = ml.getAsJsonObject("horizons").getAsJsonObject(h);
+		double ret = a.get(0).getAsDouble(), prob = a.get(1).getAsDouble();
+		boolean pick = ret >= d(hz, "min_pred") && prob >= d(hz, "min_prob");
+		return new Ml(h, ret, prob, mlUsed(ml, h), pick);
+	}
+
+	/** A rule signal with the model's view; where the model passed its test it has the last word on buying. */
+	static Plan withMl(Plan p, JsonObject ml) {
+		if (ml == null || p.buyAt() <= 0) return p;
+		Ml m = mlFor(ml, p.id(), mlHorizon(p.holdH() == 0 ? 24 : p.holdH()));
+		if (m == null) return p;
+		Verdict v = p.verdict();
+		String why = p.why();
+		if (m.used() && v != Verdict.SKIP) {
+			if (m.pick()) v = Verdict.BUY;
+			else if (m.prob() < 0.45) {
+				v = Verdict.SKIP;
+				why = "The ML model disagrees: " + Math.round(m.prob() * 100) + "% chance of a profit over " + m.horizon() + " · " + why;
+			} else v = Verdict.MAYBE;
+		}
+		return new Plan(p.id(), p.name(), p.type(), v, p.buyAt(), p.sellAt(), p.stop(), p.edge(), p.holdH(), p.maxHoldH(),
+				p.typical(), p.win(), p.trades(), p.conf(), p.rho(), p.other(), why, v == Verdict.SKIP ? "Not worth it right now" : p.exit(), m);
+	}
+
+	/** A product only the model flagged: worth buying (its pick) or worth selling if you hold some (it expects a drop). */
+	static Plan mlPlan(String id, String name, JsonObject it, JsonObject ml) {
+		if (name == null) name = pretty(id);
+		double sell = d(it, "sell"), cost = sell + 0.1, tax = ml.has("tax") ? d(ml, "tax") : 0.0125;
+		if (sell <= 0) return null;
+		String best = s(it, "best");
+		if (best != null && mlUsed(ml, best)) {
+			Ml m = mlFor(ml, id, best);
+			if (m == null) return null;
+			int hold = Integer.parseInt(best.substring(0, best.length() - 1));
+			double expect = cost * (1 + m.ret()) / (1 - tax);
+			double stop = cost * (1 - Math.max(0.03, Math.min(0.15, 2 * Math.abs(m.ret()))));
+			String why = String.format(Locale.ROOT, "No rule flagged it, but the ML model gives it a %d%% chance of a profit over %s (typically %+.1f%% after tax)",
+					Math.round(m.prob() * 100), best, m.ret() * 100);
+			String exit = String.format(Locale.ROOT, "Sell offer at %s. Not filled after ~%dh: sell instantly. Below %s: get out",
+					HudFormatter.fmt(expect), hold, HudFormatter.fmt(stop));
+			return new Plan(id, name, "ml", Verdict.BUY, cost, expect, stop, expect * (1 - tax) / cost - 1, hold, maxHold(hold),
+					null, null, 0, m.prob() >= 0.7 ? "high" : m.prob() >= 0.6 ? "medium" : "low", null, null, why, exit, m);
+		}
+		Ml m = mlFor(ml, id, "24h");
+		if (m != null && m.used() && m.ret() <= -0.03 && m.prob() <= 0.2) {
+			String why = String.format(Locale.ROOT, "The ML model expects it to fall: typically %+.1f%% over 24h, %d%% chance of a profit",
+					m.ret() * 100, Math.round(m.prob() * 100));
+			return new Plan(id, name, "ml", Verdict.SELL, 0, sell, 0, -m.ret(), 0, 0, null, null, 0, "medium", null, null, why,
+					"If you hold some: sell now (offer near " + HudFormatter.fmt(d(it, "buy")) + ")", m);
+		}
+		return null;
 	}
 
 	/** Hours to hold when there is no backtest: the signal's own (pair half-life ×2, lead-lag delay) or a default. */
@@ -199,7 +310,7 @@ final class Worth {
 		return p.holdH() >= 48 && p.holdH() % 24 == 0 ? (p.holdH() / 24) + "d" : p.holdH() + "h";
 	}
 
-	private static String pretty(String id) {
+	static String pretty(String id) {
 		String[] w = id.toLowerCase(Locale.ROOT).split("_");
 		StringBuilder b = new StringBuilder();
 		for (String x : w) if (!x.isEmpty()) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(x.charAt(0))).append(x.substring(1));

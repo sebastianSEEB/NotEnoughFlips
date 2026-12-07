@@ -1,7 +1,8 @@
 name: Data · bazaar signals
 
 # Every 2 h: misprices, correlations and suggestions (tools/bz_signals.py → market/bzsignals.py) from the
-# Hypixel bazaar, SkyCofl 7-day history and NEU compression recipes.
+# Hypixel bazaar, SkyCofl 7-day history and NEU compression recipes. Then the ML model (tools/bz_ml.py) is trained on
+# the long history from the data site and its picks are published next to the signals.
 
 on:
   workflow_dispatch:
@@ -26,14 +27,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install -q numpy pandas scikit-learn
       - run: python tests/test_bzsignals.py
+      - run: python tests/test_bzml.py
       - run: git clone -q --depth 1 https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO.git neu
       - run: set -o pipefail; python tools/bz_signals.py out neu 260 | tee -a $GITHUB_STEP_SUMMARY
       - name: Backtest the signals on this week (walk-forward, no look-ahead)
         run: set -o pipefail; python tools/backtest_signals.py out/raw_inputs.json out/backtest.json | tee -a $GITHUB_STEP_SUMMARY
         continue-on-error: true
+      - run: tools/pages.sh clone site
+      - name: Train the ML model on the long history and test it walk-forward
+        run: set -o pipefail; python -u tools/bz_ml.py site out | tee -a $GITHUB_STEP_SUMMARY
+        continue-on-error: true
       - run: |
-          tools/pages.sh clone site
           mkdir -p site/data && cp out/bz_signals.json site/data/
           [ -f out/backtest.json ] && cp out/backtest.json site/data/ || true
+          [ -f out/bz_ml.json ] && cp out/bz_ml.json site/data/ || true
           tools/pages.sh push site

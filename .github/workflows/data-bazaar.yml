@@ -40,6 +40,9 @@ jobs:
       - run: set -o pipefail; python tools/bz_history.py site 2000 | tee -a $GITHUB_STEP_SUMMARY
       - run: python tests/test_seasonality.py
       - run: set -o pipefail; python -u tools/seasonality.py site ${{ inputs.backfill || '3000' }} 30 | tee -a $GITHUB_STEP_SUMMARY
+      - name: Collect finished AH sales (for a future AH model)
+        run: set -o pipefail; python -u tools/ah_sold.py site 120 | tee -a $GITHUB_STEP_SUMMARY
+        continue-on-error: true
       - run: tools/pages.sh push site
       # Older weeks still missing: start the next backfill run straight away (at most 10 in a row), instead of
       # waiting for the schedule, which GitHub only fires a few times a day.

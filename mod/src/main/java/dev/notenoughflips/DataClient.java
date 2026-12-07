@@ -234,6 +234,19 @@ final class DataClient {
 	private volatile JsonObject backtest;
 	private volatile long backtestAt;
 
+	private volatile JsonObject bzMl;
+	private volatile long bzMlAt;
+
+	/** {dataUrl}/bz_ml.json: the ML model's picks and its walk-forward test (tools/bz_ml.py). Every 2 h; read every 20 min. */
+	JsonObject bzMl() {
+		long now = System.currentTimeMillis();
+		if (now - bzMlAt > 1_200_000L && cfg.dataUrl != null && !cfg.dataUrl.isBlank()) {
+			bzMlAt = now;
+			getJson(cfg.dataUrl + "/bz_ml.json", 15).whenComplete((j, e) -> { if (j != null) bzMl = j; });
+		}
+		return bzMl;
+	}
+
 	/** {dataUrl}/backtest.json: how the bazaar signals did over the last week (tools/backtest_signals.py). Hourly. */
 	JsonObject backtest() {
 		long now = System.currentTimeMillis();

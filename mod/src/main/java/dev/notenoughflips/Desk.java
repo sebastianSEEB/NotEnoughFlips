@@ -293,7 +293,7 @@ final class Desk {
 			case "buying" -> (int) pos.stream().filter(o -> !sale(o) && outbid(o)).count();
 			case "selling" -> (int) pos.stream().filter(Desk::overpriced).count();
 			case "market" -> strongSignals();
-			case "worth" -> (int) Worth.plans(data == null ? null : data.bzSignals(), data == null ? null : data.backtest())
+			case "worth" -> (int) Worth.plans(data == null ? null : data.bzSignals(), data == null ? null : data.backtest(), data == null ? null : data.bzMl())
 					.stream().filter(q -> q.verdict() == Worth.Verdict.BUY).count();
 			default -> 0;
 		};
@@ -1134,21 +1134,19 @@ final class Desk {
 	 * signals, from how fast the gap closed before (see {@link Worth}).
 	 */
 	private static void worth(Highlight.Painter p, int x, int y, int w, int h) {
-		JsonObject sj = data.bzSignals(), bt = data.backtest();
-		List<Worth.Plan> all = Worth.plans(sj, bt);
+		JsonObject sj = data.bzSignals(), bt = data.backtest(), ml = data.bzMl();
+		List<Worth.Plan> all = Worth.plans(sj, bt, ml);
 		long nBuy = all.stream().filter(q -> q.verdict() == Worth.Verdict.BUY || q.verdict() == Worth.Verdict.MAYBE).count();
 		long nHold = all.stream().filter(q -> q.verdict() == Worth.Verdict.HOLD || q.verdict() == Worth.Verdict.SELL).count();
 		int cx = chip(p, x, y, "Worth buying (" + nBuy + ")", worthView.equals("buy"), () -> { worthView = "buy"; page = 0; });
 		cx = chip(p, cx, y, "If you hold (" + nHold + ")", worthView.equals("hold"), () -> { worthView = "hold"; page = 0; });
 		chip(p, cx, y, "All", worthView.equals("all"), () -> { worthView = "all"; page = 0; });
-		if (sj == null) {
+		if (sj == null && ml == null) {
 			p.text("Loading bazaar signals… (published every 2 h)", x, y + 18, MUTED);
 			return;
 		}
-		if (bt == null) {
-			String t = "no backtest yet: hold times are estimates";
-			p.text(t, x + w - w(t), y, MUTED);
-		}
+		String note = ml != null ? mlNote(ml) : bt == null ? "no backtest yet: hold times are estimates" : null;
+		if (note != null) p.text(FcfPanel.fit(note, w / 2), x + w - w(FcfPanel.fit(note, w / 2)), y, MUTED);
 		List<Worth.Plan> list = new ArrayList<>();
 		for (Worth.Plan q : all) {
 			boolean keep = switch (worthView) {
@@ -1176,17 +1174,43 @@ final class Desk {
 			boolean isSel = q.id().equals(worthSel), buy = q.buyAt() > 0;
 			String typical = q.typical() == null ? "?" : String.format(Locale.ROOT, "%+.1f%%", q.typical() * 100);
 			String won = q.win() == null ? "-" : Math.round(q.win() * 100) + "%";
+			Worth.Ml m = q.ml();
+			String ai = m == null ? "-" : Math.round(m.prob() * 100) + "%" + (m.used() ? "" : "*");
+			int aiCol = m == null ? MUTED : !m.used() ? MUTED : m.prob() >= 0.6 ? GREEN : m.prob() < 0.45 ? RED : 0;
 			final String id = q.id();
+			boolean isMl = "ml".equals(q.type());
 			rows.add(new Row(new String[]{q.name(), Worth.label(q.verdict()), buy ? fmt(q.buyAt()) : "-", fmt(q.sellAt()),
-					Worth.holdText(q), typical, won},
+					Worth.holdText(q), typical, won, ai},
 					new int[]{isSel ? ORANGE : 0, verdictColor(q.verdict()), 0, 0, INK, q.typical() == null ? MUTED : q.typical() > 0 ? GREEN : RED,
-							q.win() == null ? MUTED : q.win() >= 0.55 ? GREEN : q.win() < 0.45 ? RED : 0},
-					letter(q.type()), typeColor(q.type()), () -> worthSel = id));
+							q.win() == null ? MUTED : q.win() >= 0.55 ? GREEN : q.win() < 0.45 ? RED : 0, aiCol},
+					isMl ? "A" : letter(q.type()), isMl ? 0xFF2AA7A0 : typeColor(q.type()), () -> worthSel = id));
 		}
-		table(p, x, ty, w, tableH, new Col[]{new Col("Product", 0.30, false), new Col("Verdict", 0.13, false), new Col("Buy at", 0.12, true),
-				new Col("Sell at", 0.12, true), new Col("Hold", 0.09, true), new Col("Typical", 0.12, true), new Col("Won", 0.10, true)}, rows,
-				"Typical / Won = how this kind of signal did last week when held that long, after tax");
+		table(p, x, ty, w, tableH, new Col[]{new Col("Product", 0.27, false), new Col("Verdict", 0.12, false), new Col("Buy at", 0.11, true),
+				new Col("Sell at", 0.11, true), new Col("Hold", 0.08, true), new Col("Typical", 0.11, true), new Col("Won", 0.09, true),
+				new Col("ML", 0.08, true)}, rows,
+				"Typical / Won: this kind of signal last week · ML: the model's chance of a profit (* = still learning, not used)");
 		worthDetail(p, x, ty + tableH + 4, w, h - tableH - 19, sel, sj);
+	}
+
+	/** One line on how the ML model did in its test, for the top right of the page. */
+	private static String mlNote(JsonObject ml) {
+		JsonObject hz = HudFormatter.obj(ml, "horizons");
+		int used = 0;
+		String best = null;
+		double bestWin = 0;
+		for (String h : Worth.ML_H) {
+			JsonObject o = HudFormatter.obj(hz, h);
+			if (o == null) continue;
+			if (o.has("use") && o.get("use").getAsBoolean()) used++;
+			JsonObject m = HudFormatter.obj(o, "model");
+			Double win = HudFormatter.num(m, "win");
+			if (win != null && win > bestWin) {
+				bestWin = win;
+				best = h;
+			}
+		}
+		if (used == 0) return "ML model: still learning (didn't beat the rules yet)";
+		return "ML model in use for " + used + " of 4 hold times" + (best == null ? "" : " · its picks won " + Math.round(bestWin * 100) + "% in testing");
 	}
 
 	private static int verdictColor(Worth.Verdict v) {
@@ -1214,6 +1238,18 @@ final class Desk {
 		ly += 10;
 		p.text(FcfPanel.fit("• " + q.exit(), w), x, ly, MUTED);
 		ly += 10;
+		if (q.ml() != null) {
+			Worth.Ml m = q.ml();
+			JsonObject t = HudFormatter.obj(HudFormatter.obj(HudFormatter.obj(data.bzMl(), "horizons"), m.horizon()), "model");
+			JsonObject b = HudFormatter.obj(HudFormatter.obj(HudFormatter.obj(data.bzMl(), "horizons"), m.horizon()), "baseline");
+			Double tw = HudFormatter.num(t, "win"), bw = HudFormatter.num(b, "win");
+			String test = tw == null || bw == null ? "" : String.format(Locale.ROOT, " · in testing its %s picks won %d%% vs %d%% for buying anything",
+					m.horizon(), Math.round(tw * 100), Math.round(bw * 100));
+			String line = String.format(Locale.ROOT, "• ML: %d%% chance of a profit, typically %+.1f%% over %s%s%s", Math.round(m.prob() * 100),
+					m.ret() * 100, m.horizon(), m.used() ? "" : " (not used yet: it didn't beat the rules for this hold)", test);
+			p.text(FcfPanel.fit(line, w), x, ly, m.used() ? 0xFF2AA7A0 : MUTED);
+			ly += 10;
+		}
 		if (q.buyAt() > 0 && q.verdict() != Worth.Verdict.SKIP) {
 			double budget = FlipPanel.budget();
 			long qty = (long) Math.max(0, Math.min(budget / Math.max(1, q.buyAt()), Market.MAX_ORDER));

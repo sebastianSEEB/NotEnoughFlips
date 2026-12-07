@@ -149,7 +149,8 @@ def summarize(r: dict) -> dict:
 
 
 def main(path: str, out: str | None = None) -> None:
-    s = summarize(run(load(path)))
+    r = run(load(path))
+    s = summarize(r)
     print(f"{s['bars']} bars of {s['step_hours']:.0f} h · {s['test_steps']} test points (after a 3-day warm-up)\n")
     print(f"{'action':6} {'type':7} {'conf':6} {'hor':4} {'n':>4} {'hit':>6} {'win':>6} {'avg*':>8} {'median':>8} {'base*':>8} {'base med':>8}")
     for g in s["groups"]:
@@ -161,6 +162,13 @@ def main(path: str, out: str | None = None) -> None:
     print("\n* trimmed mean (top and bottom 5 % left out)")
     if out:
         Path(out).write_text(json.dumps(s, indent=1), encoding="utf-8")
+        seen, trades = set(), []                                  # one row per signal, for tools/bz_ml.py
+        for t in r["trades"]:
+            k = (t["t"], t["id"], t["type"], t["action"])
+            if k not in seen:
+                seen.add(k)
+                trades.append({"t": t["t"], "id": t["id"], "type": t["type"], "action": t["action"], "conf": t["conf"]})
+        Path(out).with_name("backtest_trades.json").write_text(json.dumps(trades), encoding="utf-8")
 
 
 if __name__ == "__main__":
