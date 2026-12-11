@@ -30,6 +30,7 @@ jobs:
       - run: pip install -q numpy pandas scikit-learn
       - run: python tests/test_bzsignals.py
       - run: python tests/test_bzml.py
+      - run: python tests/test_patch_notes.py
       - run: git clone -q --depth 1 https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO.git neu
       - run: set -o pipefail; python tools/bz_signals.py out neu 260 | tee -a $GITHUB_STEP_SUMMARY
       - name: Backtest the signals on this week (walk-forward, no look-ahead)
@@ -39,8 +40,14 @@ jobs:
       - name: Train the ML model on the long history and test it walk-forward
         run: set -o pipefail; python -u tools/bz_ml.py site out | tee -a $GITHUB_STEP_SUMMARY
         continue-on-error: true
+      - name: Publish the text of recent SkyBlock patch notes (read by the mod's local AI)
+        run: |
+          [ -f site/data/patch_notes.json ] && cp site/data/patch_notes.json out/ || true
+          python -u tools/patch_notes.py out/patch_notes.json 30 | tee -a $GITHUB_STEP_SUMMARY
+        continue-on-error: true
       - run: |
           mkdir -p site/data && cp out/bz_signals.json site/data/
+          [ -f out/patch_notes.json ] && cp out/patch_notes.json site/data/ || true
           [ -f out/backtest.json ] && cp out/backtest.json site/data/ || true
           [ -f out/bz_ml.json ] && cp out/bz_ml.json site/data/ || true
           tools/pages.sh push site

@@ -37,6 +37,10 @@ public final class NefClient implements ClientModInitializer {
 	static DataClient data() {
 		return data;
 	}
+
+	static NefConfig config() {
+		return config;
+	}
 	static CoflClient cofl;
 	private static final List<Component> LOADING = List.of(HudFormatter.line("Market: loading…", HudFormatter.GRAY));
 
@@ -170,6 +174,11 @@ public final class NefClient implements ClientModInitializer {
 				} catch (RuntimeException ignored) {
 					// not in SkyBlock
 				}
+			}
+			try {
+				PatchNotes.tick(config, data);                         // local AI: new patch notes
+			} catch (RuntimeException e) {
+				System.err.println("[NEF] patch notes: " + e);
 			}
 			try {
 				CraftLog.tick(config);                                 // crafted items: cost of goods for the profit tracker
@@ -609,6 +618,54 @@ public final class NefClient implements ClientModInitializer {
 										})))
 								.then(priceAlert("under", true))
 								.then(priceAlert("over", false)))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("ask").executes(ctx -> {
+									ctx.getSource().sendFeedback(Component.literal("[NEF AI] Ask anything about your trading, e.g. /nef ask should I hold my golden teeth?"
+											+ " · " + Ollama.status()));
+									return 1;
+								})
+								.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("question", StringArgumentType.greedyString())
+										.executes(ctx -> {
+											AskNef.ask(StringArgumentType.getString(ctx, "question"));
+											return 1;
+										})))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("coach").executes(ctx -> {
+									Coach.write(true);
+									return 1;
+								}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("ai").executes(ctx -> {
+									Ollama.refresh(true).thenRun(() -> Chat.say(Component.literal("[NEF AI] " + Ollama.status()
+											+ (Ollama.installed().isEmpty() ? "" : " · installed: " + String.join(", ", Ollama.installed()))
+											+ " · /nef ai on|off · /nef ai model <name> · /nef ai check · /nef ask <question> · /nef coach")));
+									return 1;
+								})
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on").executes(ctx -> {
+									config.ai = true;
+									config.save();
+									Ollama.refresh(true);
+									ctx.getSource().sendFeedback(Component.literal("[NEF AI] Local AI on (Ollama on this PC)."));
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off").executes(ctx -> {
+									config.ai = false;
+									config.save();
+									ctx.getSource().sendFeedback(Component.literal("[NEF AI] Local AI off."));
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("check").executes(ctx -> {
+									if (!Ollama.ready()) ctx.getSource().sendFeedback(Component.literal("[NEF AI] " + Ollama.status()));
+									else PatchNotes.check(config, data, true);
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("model")
+										.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("name", StringArgumentType.greedyString())
+												.executes(ctx -> {
+													config.ollamaModel = StringArgumentType.getString(ctx, "name").trim();
+													config.save();
+													Ollama.refresh(true).thenRun(() -> Chat.say(Component.literal("[NEF AI] Model: " + config.ollamaModel
+															+ (Ollama.installed().stream().anyMatch(m -> m.equalsIgnoreCase(config.ollamaModel)
+																	|| m.equalsIgnoreCase(config.ollamaModel + ":latest")) ? "" : " (not installed: run ollama pull " + config.ollamaModel + ")"))));
+													return 1;
+												}))))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("season").executes(ctx -> {
 									Minecraft.getInstance().execute(() -> Desk.showSeasons(null));
 									return 1;

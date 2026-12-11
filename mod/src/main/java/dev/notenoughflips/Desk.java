@@ -252,6 +252,7 @@ final class Desk {
 			{"finance", "Coins", "your coins and your profit"},
 			{"market", "Bazaar", "prices, tips and market size"},
 			{"worth", "Worth it?", "buy or not, how long to hold, when to sell"},
+			{"ai", "AI", "local AI: patch notes, ask, trade coach"},
 			{"settings", "Settings", "everything you can change, in one place"}};
 
 	private static void sidebar(Highlight.Painter p, int x, int y, int w, int H, JsonObject n, List<JsonObject> pos) {
@@ -308,7 +309,7 @@ final class Desk {
 		p.text(FcfPanel.fit("- " + sub, w - w(title) - 24), x + 12 + w(title), y + 7, MUTED);
 		int bx = x + 8, by = y + 22, bw = w - 16, bh = h - 28;
 		boolean needsAh = !win.equals("market") && !win.equals("home") && !win.equals("holdings") && !win.equals("settings")
-				&& !win.equals("worth");
+				&& !win.equals("worth") && !win.equals("ai");
 		if (needsAh && n == null) {
 			p.text(FcfPanel.report() == null ? "Loading your auctions…" : "No auctions found yet. Your auctions are checked every 15 min.", bx, by + 4, MUTED);
 			p.text("Tip: open the FLIP panel (press E) to find something to buy or sell.", bx, by + 16, MUTED);
@@ -322,6 +323,7 @@ final class Desk {
 			case "finance" -> coins(p, bx, by, bw, bh, f, n, pos);
 			case "market" -> market(p, bx, by, bw, bh);
 			case "worth" -> worth(p, bx, by, bw, bh);
+			case "ai" -> ai(p, bx, by, bw, bh);
 			case "settings" -> settings(p, bx, by, bw, bh);
 			default -> home(p, bx, by, bw, bh, n, pos);
 		}
@@ -1123,6 +1125,216 @@ final class Desk {
 			case "seasons" -> seasons(p, x, y + 15, w, h - 15);
 			default -> bazaar(p, x, y + 15, w, h - 15);
 		}
+	}
+
+	// ---------------------------------------------------------------- AI (Ollama on this PC)
+	private static String aiView = "updates";
+	private static int aiNote, aiSel;
+
+	/** Local AI page: what the latest patch notes change (and whether it's priced in), Ask NEF, and the trade coach. */
+	private static void ai(Highlight.Painter p, int x, int y, int w, int h) {
+		int cx = chip(p, x, y, "Patch notes", aiView.equals("updates"), () -> { aiView = "updates"; page = 0; });
+		cx = chip(p, cx, y, "Ask", aiView.equals("ask"), () -> aiView = "ask");
+		chip(p, cx, y, "Coach", aiView.equals("coach"), () -> aiView = "coach");
+		String st = Ollama.status();
+		boolean ok = Ollama.ready();
+		String stFit = FcfPanel.fit(st, w / 2);
+		p.text(stFit, x + w - w(stFit), y, ok ? GREEN : AMBER);
+		int ty = y + 15;
+		if (!ok) {
+			List<String> help = List.of(
+					"The AI features run on your own PC with Ollama (free, nothing goes online):",
+					"1. Install Ollama from ollama.com and start it.",
+					"2. In a terminal run:  ollama pull qwen2.5:7b   (about 5 GB; runs well on an 8 GB graphics card)",
+					"3. Come back here. NEF finds it on its own (/nef ai shows the status).",
+					"",
+					"Then: Patch notes reads every new SkyBlock update and shows which items it moves and whether that's priced in;",
+					"Ask answers /nef ask <question> from NEF's real numbers; Coach reviews your own flips.");
+			for (String l : help) {
+				p.text(FcfPanel.fit(l, w), x, ty, l.startsWith("2.") ? INK : MUTED);
+				ty += 11;
+			}
+			return;
+		}
+		switch (aiView) {
+			case "ask" -> aiAsk(p, x, ty, w, y + h - ty);
+			case "coach" -> aiCoach(p, x, ty, w, y + h - ty);
+			default -> aiUpdates(p, x, ty, w, y + h - ty);
+		}
+	}
+
+	private static void aiUpdates(Highlight.Painter p, int x, int y, int w, int h) {
+		int bottom = y + h - 10;
+		List<PatchNotes.Note> notes = PatchNotes.notes();
+		String bt = PatchNotes.working() ? "Reading…" : "Check for new patch notes";
+		button(p, x, y - 2, x + w(bt) + 10, y + 10, bt, false, () -> {
+			if (!PatchNotes.working()) PatchNotes.check(cfg, data, true);
+		});
+		String state = PatchNotes.state();
+		if (state != null && !state.isEmpty()) p.text(FcfPanel.fit(state, w - w(bt) - 20), x + w(bt) + 16, y, MUTED);
+		y += 15;
+		if (notes.isEmpty()) {
+			p.text("No patch notes read yet. NEF checks every 30 minutes while you play, or click the button.", x, y, MUTED);
+			return;
+		}
+		aiNote = Math.min(aiNote, notes.size() - 1);
+		int cx = x;
+		for (int i = 0; i < Math.min(4, notes.size()); i++) {
+			final int k = i;
+			PatchNotes.Note n = notes.get(i);
+			String label = FcfPanel.fit(n.title, Math.max(60, w / 4 - 10));
+			cx = chip(p, cx, y, label, i == aiNote, () -> { aiNote = k; aiSel = 0; page = 0; });
+		}
+		y += 14;
+		PatchNotes.Note n = notes.get(aiNote);
+		if (n.error != null) {
+			p.text(FcfPanel.fit("Couldn't read these notes: " + n.error, w), x, y, RED);
+			return;
+		}
+		List<PatchNotes.Change> cs = new ArrayList<>(n.changes);
+		cs.sort((a, b) -> Integer.compare(rank(a), rank(b)));
+		int tableH = Math.max(60, (int) ((bottom - y) * 0.6));
+		List<Row> rows = new ArrayList<>();
+		aiSel = Math.min(aiSel, Math.max(0, cs.size() - 1));
+		for (int i = 0; i < cs.size(); i++) {
+			PatchNotes.Change c = cs.get(i);
+			double now = PatchNotes.now(data, c.id), mv = PatchNotes.move(c.then, now);
+			String hint = PatchNotes.hint(c.effect, mv);
+			int hc = hint.startsWith("not priced") ? GREEN : hint.startsWith("may still") ? RED : MUTED;
+			final int k = i;
+			rows.add(new Row(new String[]{c.item, PatchNotes.effectText(c.effect), Double.isNaN(c.then) ? "-" : fmt(c.then),
+					Double.isNaN(now) ? "-" : fmt(now), Double.isNaN(mv) ? "-" : String.format(Locale.ROOT, "%+.0f%%", mv * 100), hint},
+					new int[]{i == aiSel ? ORANGE : c.id == null ? MUTED : 0, c.effect != null && c.effect.endsWith("_up") ? 0 : 0, 0, 0,
+							Double.isNaN(mv) ? MUTED : mv > 0 ? GREEN : RED, hc},
+					null, 0, () -> aiSel = k));
+		}
+		table(p, x, y, w, tableH, new Col[]{new Col("Item", 0.27, false), new Col("Change", 0.15, false), new Col("Then", 0.11, true),
+				new Col("Now", 0.11, true), new Col("Move", 0.09, true), new Col("So far", 0.27, false)}, rows,
+				"Then = price when the notes came out (or when read) · grey items aren't on the bazaar/AH list");
+		int dy = y + tableH + 4;
+		p.fill(x, dy - 2, x + w, dy - 1, LINE);
+		if (!cs.isEmpty()) {
+			PatchNotes.Change c = cs.get(aiSel);
+			p.text(FcfPanel.fit(c.item + ": " + c.detail, w - 120), x, dy + 1, INK);
+			if (c.id != null) {
+				String ob = "Open in Bazaar";
+				final String name = c.item;
+				button(p, x + w - w(ob) - 10, dy - 2, x + w, dy + 10, ob, false, () -> {
+					on = false;
+					Cmd.bazaar(name);
+				});
+			}
+			dy += 13;
+		}
+		String tb = "Refresh tips";
+		p.text("AI tips (" + (n.model == null ? "local model" : n.model) + "):", x, dy, C_GOLD);
+		button(p, x + w - w(tb) - 10, dy - 2, x + w, dy + 10, tb, false, () -> {
+			if (!Ollama.busy()) PatchNotes.tips(n, data);
+		});
+		dy += 12;
+		if (n.tips.isEmpty()) p.text(Ollama.busy() ? "Thinking…" : "No tips yet.", x, dy, MUTED);
+		for (String t : n.tips) {
+			for (String l : wrap("• " + t, w)) {
+				if (dy > bottom) return;
+				p.text(l, x, dy, INK);
+				dy += 10;
+			}
+		}
+	}
+
+	/** Not priced in first, then may-still-fall, then the rest; unmatched names last. */
+	private static int rank(PatchNotes.Change c) {
+		if (c.id == null) return 9;
+		String hn = PatchNotes.hint(c.effect, PatchNotes.move(c.then, PatchNotes.now(data, c.id)));
+		return hn.startsWith("not priced") ? 0 : hn.startsWith("may still") ? 1 : hn.startsWith("should") ? 2 : hn.startsWith("already") ? 3 : 4;
+	}
+
+	private static final String[] ASK_EXAMPLES = {"what should I flip with my budget?", "is anything from the last update not priced in yet?",
+			"should I sell what I'm holding?", "best way to use 20m right now?"};
+
+	private static void aiAsk(Highlight.Painter p, int x, int y, int w, int h) {
+		p.text("Ask in chat:  /nef ask <question>   ·   NEF gives the AI its real prices and your holdings; it answers from those only.", x, y, MUTED);
+		y += 14;
+		int cx = x;
+		for (String q : ASK_EXAMPLES) {
+			if (cx + w(q) > x + w) break;
+			final String qq = q;
+			cx = chip(p, cx, y, q, false, () -> AskNef.ask(qq));
+		}
+		y += 16;
+		int bottom = y + h - 40;
+		List<AskNef.Exchange> hist = AskNef.history();
+		if (AskNef.waiting()) {
+			p.text("Thinking…", x, y, MUTED);
+			y += 12;
+		}
+		if (hist.isEmpty() && !AskNef.waiting()) {
+			p.text("No questions yet. Click an example above or ask in chat.", x, y, MUTED);
+			return;
+		}
+		for (int i = hist.size() - 1; i >= 0 && y < bottom; i--) {        // newest first
+			AskNef.Exchange e = hist.get(i);
+			for (String l : wrap("You: " + e.q(), w)) {
+				if (y > bottom) return;
+				p.text(l, x, y, C_GOLD);
+				y += 10;
+			}
+			for (String l : wrap(e.a().replace("**", ""), w)) {
+				if (y > bottom) return;
+				p.text(l, x, y, INK);
+				y += 10;
+			}
+			y += 6;
+		}
+	}
+
+	private static void aiCoach(Highlight.Painter p, int x, int y, int w, int h) {
+		long now = System.currentTimeMillis();
+		List<ProfitLog.Flip> flips = ProfitLog.summary(now - 30 * 86_400_000L).recent();
+		Coach.Stats st = Coach.stats(flips, ProfitLog.openLots(), now, 7);
+		if (st.flips() < 5) st = Coach.stats(flips, ProfitLog.openLots(), now, 30);
+		String bt = Coach.working() ? "Thinking…" : Coach.notes().isEmpty() ? "Write my coaching notes" : "Write them again";
+		button(p, x, y - 2, x + w(bt) + 10, y + 10, bt, false, () -> Coach.write(false));
+		if (Coach.error() != null) p.text(FcfPanel.fit(Coach.error(), w - w(bt) - 20), x + w(bt) + 16, y, AMBER);
+		y += 16;
+		int half = w / 2 - 6;
+		int ly = y;
+		p.text("Your numbers (from NEF's profit log):", x, ly, C_GOLD);
+		ly += 12;
+		for (String l : Coach.lines(st, now)) {
+			for (String s2 : wrap(l, half)) {
+				if (ly > y + h - 10) break;
+				p.text(s2, x, ly, INK);
+				ly += 10;
+			}
+		}
+		int rx = x + half + 12, ry = y;
+		p.text("Coach" + (Coach.notesAt() > 0 ? " (" + ProfitLog.ago(now - Coach.notesAt()) + " ago)" : "") + ":", rx, ry, C_GOLD);
+		ry += 12;
+		if (Coach.notes().isEmpty()) p.text(st.flips() < 3 ? "Needs at least 3 finished flips." : "Click the button for notes on your trading.", rx, ry, MUTED);
+		for (String n : Coach.notes())
+			for (String s2 : wrap("• " + n, half)) {
+				if (ry > y + h - 10) return;
+				p.text(s2, rx, ry, INK);
+				ry += 10;
+			}
+	}
+
+	/** Text broken into lines that fit {@code width} pixels. */
+	private static List<String> wrap(String text, int width) {
+		List<String> out = new ArrayList<>();
+		for (String para : text.split("\n")) {
+			StringBuilder line = new StringBuilder();
+			for (String word : para.split(" ")) {
+				String tryL = line.length() == 0 ? word : line + " " + word;
+				if (w(tryL) > width && line.length() > 0) {
+					out.add(line.toString());
+					line = new StringBuilder("  " + word);
+				} else line = new StringBuilder(tryL);
+			}
+			if (line.length() > 0) out.add(FcfPanel.fit(line.toString(), width));
+		}
+		return out;
 	}
 
 	// ---------------------------------------------------------------- Worth it? (buy / hold / sell from the signals)

@@ -107,6 +107,15 @@ final class NefConfig {
 	boolean profitTracker = true;     // log buys + sells from chat → realized profit per flip (config/nef-trades.csv)
 	String lastSummaryDay = "";       // the "Yesterday: +X from N flips" message is shown once per day
 
+	/**
+	 * Local AI (Ollama on this PC, never anything online): patch-notes watcher, /nef ask and the trade coach. Does nothing
+	 * unless Ollama is running. ollamaModel empty = pick the best installed one.
+	 */
+	boolean ai = true;
+	String ollamaUrl = "http://localhost:11434";
+	String ollamaModel = "";
+	boolean aiUpdateWatch = true;     // read new SkyBlock patch notes (checked every 30 min while you play)
+
 	boolean showHistory = true;      // 7d / 30d / all-time lines
 	boolean showForecast = true;
 	/** Use the published price forecasts in the AH and Bazaar flip lists (FC chip in the FLIP panel, /nef forecast on|off). */
