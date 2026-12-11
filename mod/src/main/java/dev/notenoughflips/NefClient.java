@@ -175,6 +175,7 @@ public final class NefClient implements ClientModInitializer {
 					// not in SkyBlock
 				}
 			}
+			if (client.player != null && System.currentTimeMillis() % 20_000L < 60) Accessories.data();   // keep the accessory list loaded
 			try {
 				PatchNotes.tick(config, data);                         // local AI: new patch notes
 			} catch (RuntimeException e) {

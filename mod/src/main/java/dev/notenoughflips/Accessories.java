@@ -181,10 +181,27 @@ final class Accessories {
 	 * for every accessory, owned or not: a slot counts as missing when it's a placeholder (dye, glass pane, barrier)
 	 * or its lore says you don't have it. Slots are matched by SkyBlock id, else by name.
 	 */
+	private static final java.util.Deque<String> TITLES = new java.util.ArrayDeque<>();
+
+	/** The last few menu titles you opened (shown by /nef acc scan, to see what the bag is called). */
+	static synchronized List<String> recentTitles() {
+		return new ArrayList<>(TITLES);
+	}
+
 	static void scan(Screen s) {
 		if (!(s instanceof AbstractContainerScreen<?> acs) || acs.getMenu() == null) return;
 		String title = s.getTitle().getString().replaceAll("§.", "").trim();
-		if (!title.toLowerCase(Locale.ROOT).startsWith("accessory bag")) return;
+		synchronized (Accessories.class) {
+			if (!title.equals(TITLES.peekFirst())) {
+				TITLES.remove(title);
+				TITLES.addFirst(title);
+				while (TITLES.size() > 6) TITLES.removeLast();
+			}
+		}
+		String tl = title.toLowerCase(Locale.ROOT);
+		boolean named = tl.contains("accessor") || tl.contains("talisman bag");
+		JsonObject jj = data();
+		if (jj == null) return;                                   // list not loaded yet: look again next frame
 		int page = page(title);
 		List<Slot> slots = acs.getMenu().slots;
 		int n = Math.max(0, slots.size() - 36);
@@ -196,9 +213,8 @@ final class Accessories {
 		if (s == seen && h == seenHash) return;
 		seen = s;
 		seenHash = h;
-		JsonObject j = data();
 		Map<String, String> byName = new HashMap<>();
-		Map<String, Acc> all = j == null ? Map.of() : all(j);
+		Map<String, Acc> all = all(jj);
 		for (Acc a : all.values()) if (a.name() != null) byName.put(a.name().toLowerCase(Locale.ROOT), a.id());
 		List<String> have = new ArrayList<>(), not = new ArrayList<>(), dump = new ArrayList<>();
 		dump.add("Page " + page + " (" + title + ")");
@@ -212,7 +228,7 @@ final class Accessories {
 				String byN = byName.get(stripName(name).toLowerCase(Locale.ROOT));
 				if (byN != null) id = byN;
 			}
-			if (id == null || !all.isEmpty() && !all.containsKey(id)) continue;              // buttons, filler, other items
+			if (id == null || !all.containsKey(id)) continue;                                // buttons, filler, other items
 			String mat = st.getItem() == null ? "" : st.getItem().getDescriptionId();
 			boolean missing = missing(mat, lore);
 			(missing ? not : have).add(id);
@@ -220,8 +236,12 @@ final class Accessories {
 					+ (lore.isEmpty() ? "" : " · " + String.join(" / ", lore.subList(Math.max(0, lore.size() - 3), lore.size()))));
 		}
 		dump.add(have.size() + " have, " + not.size() + " missing on this page");
+		// a menu not called "Accessory Bag" still counts when it's full of accessories (the bag after a rename)
+		if (!named && have.size() + not.size() < 10) return;
 		lastScan = dump;
 		if (have.isEmpty() && not.isEmpty()) return;                    // still loading
+		System.out.println("[NEF] Accessory Bag \"" + title + "\" page " + page + ": " + have.size() + " have, " + not.size() + " missing");
+		if (!named) page = 100 + Math.floorMod(title.hashCode(), 1000);
 		Saved sv = saved();
 		sv.pages.put(page, have);
 		sv.missing.put(page, not);
@@ -340,7 +360,10 @@ final class Accessories {
 		Chat.say(HudFormatter.line("[NEF] ", HudFormatter.GOLD, String.format(Locale.ROOT, "Accessory Bag: %d pages read, %d you have, %d shown as missing.",
 				s.pages.size(), have, miss), HudFormatter.WHITE));
 		if (l.isEmpty()) {
-			Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, "Open your Accessory Bag (/ab or the SkyBlock menu) and flip through every page.", HudFormatter.GRAY));
+			Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, data() == null ? "The accessory list is still loading, try again in a moment."
+					: "Open your Accessory Bag (/ab or the SkyBlock menu) and flip through every page.", HudFormatter.GRAY));
+			List<String> t = recentTitles();
+			if (!t.isEmpty()) Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, "Menus you opened: " + String.join(" | ", t), HudFormatter.GRAY));
 			return;
 		}
 		for (int i = 0; i < Math.min(12, l.size()); i++) Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, Ollama.cut(l.get(i), 180), HudFormatter.GRAY));
