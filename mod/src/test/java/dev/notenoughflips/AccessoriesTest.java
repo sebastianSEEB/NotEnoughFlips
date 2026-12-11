@@ -68,4 +68,11 @@ class AccessoriesTest {
 		assertTrue(Accessories.missing("block.minecraft.gray_stained_glass_pane", List.of()));
 		assertEquals("Speed Ring", Accessories.stripName("Speed Ring ✦"));
 	}
+
+	@Test
+	void boughtItemFromChat() {
+		assertEquals("Haste Talisman", Accessories.boughtItem("You claimed Haste Talisman from [VIP+] iblameuiop's auction!"));
+		assertEquals("Haste Talisman", Accessories.boughtItem("You purchased Haste Talisman for 85,000 coins!"));
+		assertEquals(null, Accessories.boughtItem("You already have this accessory or a higher tier in your Accessory Bag!"));
+	}
 }

@@ -200,6 +200,7 @@ public final class NefClient implements ClientModInitializer {
 			if (overlay) return;
 			OutbidHud.onChat(message);
 			Alerts.onChat(message);
+			Accessories.onChat(message.getString());               // "You already have this accessory…" teaches the planner
 		});
 		BidHelper.register(config);
 		Watch.start(config, data);

@@ -48,6 +48,7 @@ final class Accessories {
 		Map<Integer, List<String>> pages = new TreeMap<>();   // Accessory Bag page → ids you have
 		Map<Integer, List<String>> missing = new TreeMap<>(); // Accessory Bag page → ids the bag shows as not owned (0.27.3 bag)
 		List<String> api = new ArrayList<>();
+		List<String> covered = new ArrayList<>();             // Hypixel said "you already have this or a higher tier"
 		long bagAt, apiAt;
 	}
 
@@ -70,6 +71,7 @@ final class Accessories {
 			if (saved == null) saved = new Saved();
 			if (saved.pages == null) saved.pages = new TreeMap<>();
 			if (saved.missing == null) saved.missing = new TreeMap<>();
+			if (saved.covered == null) saved.covered = new ArrayList<>();
 			if (saved.api == null) saved.api = new ArrayList<>();
 		}
 		return saved;
@@ -132,7 +134,49 @@ final class Accessories {
 		for (String id : Owned.all().keySet()) out.add(id);
 		if (s.bagAt >= s.apiAt) for (List<String> p : s.missing.values()) out.removeAll(p);
 		for (List<String> p : s.pages.values()) out.addAll(p);
+		out.addAll(s.covered);
 		return out;
+	}
+
+	private static volatile String lastItem;
+	private static volatile long lastItemAt;
+
+	/**
+	 * Chat: remembers the item you just bought or claimed; when Hypixel then says "You already have this accessory or a
+	 * higher tier in your Accessory Bag!", that accessory counts as covered from now on, so it's never suggested again.
+	 */
+	static void onChat(String raw) {
+		String m = raw == null ? "" : raw.replaceAll("§.", "").trim();
+		String item = boughtItem(m);
+		if (item != null) {
+			lastItem = item;
+			lastItemAt = System.currentTimeMillis();
+			return;
+		}
+		if (m.startsWith("You already have this accessory or a higher tier") && lastItem != null
+				&& System.currentTimeMillis() - lastItemAt < 120_000L) {
+			JsonObject j = data();
+			if (j == null) return;
+			String key = ItemMatch.norm(stripName(lastItem));
+			for (Acc a : all(j).values()) {
+				if (a.name() != null && ItemMatch.norm(a.name()).equals(key)) {
+					Saved s = saved();
+					if (!s.covered.contains(a.id())) {
+						s.covered.add(a.id());
+						save();
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	/** Pure: the item in "You claimed X from …'s auction!" / "You purchased X for N coins!", else null. */
+	static String boughtItem(String m) {
+		java.util.regex.Matcher a = java.util.regex.Pattern.compile("^You claimed (.+?) from .+'s auction!?$").matcher(m);
+		if (a.find()) return a.group(1);
+		java.util.regex.Matcher b = java.util.regex.Pattern.compile("^You purchased (.+?) for [\\d,.]+ coins!?$").matcher(m);
+		return b.find() ? b.group(1) : null;
 	}
 
 	static boolean known() {
@@ -375,6 +419,7 @@ final class Accessories {
 		Saved s = saved();
 		s.pages.clear();
 		s.missing.clear();
+		s.covered.clear();
 		s.bagAt = 0;
 		save();
 	}

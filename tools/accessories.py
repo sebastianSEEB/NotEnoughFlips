@@ -17,6 +17,7 @@ from pathlib import Path
 
 MP = {"COMMON": 3, "UNCOMMON": 5, "RARE": 8, "EPIC": 12, "LEGENDARY": 16, "MYTHIC": 22, "DIVINE": 22,
       "SPECIAL": 3, "VERY SPECIAL": 5}
+SUFFIX = {"TALISMAN": 0, "RING": 1, "ARTIFACT": 2, "RELIC": 3}
 RANK = {r: i for i, r in enumerate(["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL", "VERY SPECIAL"])}
 
 
@@ -66,6 +67,19 @@ def families(acc: dict, edges: dict, ignored: set) -> dict:
         for up in ups:
             if lo in keep and up in keep:
                 parent[find(lo)] = find(up)
+    # the repo misses some links (e.g. Haste Talisman -> Haste Ring): X_TALISMAN / X_RING / X_ARTIFACT / X_RELIC are one family
+    by_stem = {}
+    for k in keep:
+        m = re.match(r"^(.+?)_(TALISMAN|RING|ARTIFACT|RELIC)$", k)
+        if m:
+            by_stem.setdefault(m.group(1), []).append((SUFFIX[m.group(2)], k))
+    for members in by_stem.values():
+        if len(members) < 2:
+            continue
+        members.sort()
+        for (_, lo), (_, up) in zip(members, members[1:]):
+            parent[find(lo)] = find(up)
+            edges.setdefault(lo, set()).add(up)
     groups = {}
     for k in keep:
         groups.setdefault(find(k), []).append(k)
