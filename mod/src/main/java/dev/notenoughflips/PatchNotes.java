@@ -136,7 +136,10 @@ final class PatchNotes {
 					return;
 				}
 				read(todo.get("url").getAsString(), todo.get("title").getAsString(), todo.get("ts").getAsLong(),
-						todo.get("text").getAsString(), data).whenComplete((n, err) -> working = false);
+						todo.get("text").getAsString(), data).whenComplete((n, err) -> {
+							working = false;
+							if (err == null && n != null && n.error == null) check(cfg, data, false);   // read the next one right away
+						});
 			} catch (RuntimeException ex) {
 				state = "Patch notes: " + ex.getMessage();
 				working = false;
