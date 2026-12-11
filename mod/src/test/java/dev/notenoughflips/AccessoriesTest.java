@@ -59,4 +59,13 @@ class AccessoriesTest {
 		assertEquals(1, Accessories.page("Accessory Bag"));
 		assertEquals("Bigfoot's Bola", Accessories.search("§6Bigfoot's Bola✦"));
 	}
+
+	@Test
+	void bagSlotOwnedOrMissing() {
+		assertFalse(Accessories.missing("item.minecraft.player_head", List.of("Accessory Power: 8", "Right-click to view recipes!", "RARE ACCESSORY")));
+		assertTrue(Accessories.missing("item.minecraft.gray_dye", List.of("Speed Ring")));
+		assertTrue(Accessories.missing("item.minecraft.player_head", List.of("You don't have this Accessory!", "Click to view obtainment")));
+		assertTrue(Accessories.missing("block.minecraft.gray_stained_glass_pane", List.of()));
+		assertEquals("Speed Ring", Accessories.stripName("Speed Ring ✦"));
+	}
 }

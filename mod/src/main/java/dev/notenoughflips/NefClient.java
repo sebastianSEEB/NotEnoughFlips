@@ -639,6 +639,15 @@ public final class NefClient implements ClientModInitializer {
 								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("upgrades").executes(ctx -> {
 									Accessories.toChat("upgrades");
 									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("scan").executes(ctx -> {
+									Accessories.scanToChat();
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("reset").executes(ctx -> {
+									Accessories.reset();
+									ctx.getSource().sendFeedback(Component.literal("[NEF] Forgot what was read from your Accessory Bag. Open it again and flip through every page."));
+									return 1;
 								})))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("coach").executes(ctx -> {
 									Coach.write(true);

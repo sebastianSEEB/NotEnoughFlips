@@ -45,7 +45,8 @@ final class Accessories {
 	record Plan(List<Pick> picks, int owned, int mp, int unpriced, int maxMp) {}
 
 	static final class Saved {
-		Map<Integer, List<String>> pages = new TreeMap<>();   // Accessory Bag page → ids
+		Map<Integer, List<String>> pages = new TreeMap<>();   // Accessory Bag page → ids you have
+		Map<Integer, List<String>> missing = new TreeMap<>(); // Accessory Bag page → ids the bag shows as not owned (0.27.3 bag)
 		List<String> api = new ArrayList<>();
 		long bagAt, apiAt;
 	}
@@ -68,6 +69,7 @@ final class Accessories {
 			}
 			if (saved == null) saved = new Saved();
 			if (saved.pages == null) saved.pages = new TreeMap<>();
+			if (saved.missing == null) saved.missing = new TreeMap<>();
 			if (saved.api == null) saved.api = new ArrayList<>();
 		}
 		return saved;
@@ -120,12 +122,16 @@ final class Accessories {
 		return out;
 	}
 
-	/** Every accessory you're known to have: Accessory Bag pages, the profile, and your inventory. */
+	/**
+	 * Every accessory you're known to have: Accessory Bag pages, the profile, and your inventory. What the bag itself
+	 * shows as not owned wins over an older profile copy.
+	 */
 	static Set<String> owned() {
 		Saved s = saved();
 		Set<String> out = new HashSet<>(s.api);
-		for (List<String> p : s.pages.values()) out.addAll(p);
 		for (String id : Owned.all().keySet()) out.add(id);
+		if (s.bagAt >= s.apiAt) for (List<String> p : s.missing.values()) out.removeAll(p);
+		for (List<String> p : s.pages.values()) out.addAll(p);
 		return out;
 	}
 
@@ -163,33 +169,89 @@ final class Accessories {
 
 	private static Screen seen;
 	private static int seenHash;
+	private static volatile List<String> lastScan = List.of();
 
-	/** While an Accessory Bag page is open: note what's on it (only when the page changes). */
+	/** Lines describing the last bag page read (for /nef acc scan). */
+	static List<String> lastScan() {
+		return lastScan;
+	}
+
+	/**
+	 * While an Accessory Bag page is open, note which accessories it shows as yours. Since 0.27.3 the bag has a slot
+	 * for every accessory, owned or not: a slot counts as missing when it's a placeholder (dye, glass pane, barrier)
+	 * or its lore says you don't have it. Slots are matched by SkyBlock id, else by name.
+	 */
 	static void scan(Screen s) {
 		if (!(s instanceof AbstractContainerScreen<?> acs) || acs.getMenu() == null) return;
 		String title = s.getTitle().getString().replaceAll("§.", "").trim();
-		if (!title.startsWith("Accessory Bag")) return;
+		if (!title.toLowerCase(Locale.ROOT).startsWith("accessory bag")) return;
 		int page = page(title);
 		List<Slot> slots = acs.getMenu().slots;
 		int n = Math.max(0, slots.size() - 36);
-		List<String> ids = new ArrayList<>();
 		int h = title.hashCode();
 		for (int i = 0; i < n; i++) {
 			ItemStack st = slots.get(i).getItem();
-			if (st == null || st.isEmpty()) continue;
-			String id = ItemKeys.keyFor(st);
-			if (id == null) continue;
-			ids.add(id);
-			h = h * 31 + id.hashCode();
+			if (st != null && !st.isEmpty()) h = h * 31 + st.getHoverName().getString().hashCode() + 7 * loreOf(st).size();
 		}
 		if (s == seen && h == seenHash) return;
 		seen = s;
 		seenHash = h;
-		if (ids.isEmpty()) return;                                    // still loading
+		JsonObject j = data();
+		Map<String, String> byName = new HashMap<>();
+		Map<String, Acc> all = j == null ? Map.of() : all(j);
+		for (Acc a : all.values()) if (a.name() != null) byName.put(a.name().toLowerCase(Locale.ROOT), a.id());
+		List<String> have = new ArrayList<>(), not = new ArrayList<>(), dump = new ArrayList<>();
+		dump.add("Page " + page + " (" + title + ")");
+		for (int i = 0; i < n; i++) {
+			ItemStack st = slots.get(i).getItem();
+			if (st == null || st.isEmpty()) continue;
+			String name = st.getHoverName().getString().replaceAll("§.", "").trim();
+			List<String> lore = loreOf(st);
+			String id = ItemKeys.keyFor(st);
+			if (id == null || !all.isEmpty() && !all.containsKey(id)) {
+				String byN = byName.get(stripName(name).toLowerCase(Locale.ROOT));
+				if (byN != null) id = byN;
+			}
+			if (id == null || !all.isEmpty() && !all.containsKey(id)) continue;              // buttons, filler, other items
+			String mat = st.getItem() == null ? "" : st.getItem().getDescriptionId();
+			boolean missing = missing(mat, lore);
+			(missing ? not : have).add(id);
+			if (dump.size() < 60) dump.add((missing ? "  missing " : "  have    ") + id + " · " + name + " · " + mat
+					+ (lore.isEmpty() ? "" : " · " + String.join(" / ", lore.subList(Math.max(0, lore.size() - 3), lore.size()))));
+		}
+		dump.add(have.size() + " have, " + not.size() + " missing on this page");
+		lastScan = dump;
+		if (have.isEmpty() && not.isEmpty()) return;                    // still loading
 		Saved sv = saved();
-		sv.pages.put(page, ids);
+		sv.pages.put(page, have);
+		sv.missing.put(page, not);
 		sv.bagAt = System.currentTimeMillis();
 		save();
+	}
+
+	private static List<String> loreOf(ItemStack st) {
+		List<String> out = new ArrayList<>();
+		net.minecraft.world.item.component.ItemLore lore = st.get(net.minecraft.core.component.DataComponents.LORE);
+		if (lore != null) for (net.minecraft.network.chat.Component c : lore.lines()) out.add(c.getString().replaceAll("§.", "").trim());
+		return out;
+	}
+
+	/** "Speed Ring ✦" / "[Lvl 5] …" → the plain accessory name. */
+	static String stripName(String name) {
+		return name.replaceAll("[^A-Za-z0-9 '()\\-]", "").replaceAll("\\s+", " ").trim();
+	}
+
+	/** Pure: does a bag slot show an accessory you don't have? */
+	static boolean missing(String material, List<String> lore) {
+		String m = material == null ? "" : material.toLowerCase(Locale.ROOT);
+		if (m.contains("dye") || m.contains("glass_pane") || m.contains("barrier") || m.contains("gray_") && !m.contains("skull")) return true;
+		for (String l : lore) {
+			String x = l.toLowerCase(Locale.ROOT);
+			if (x.contains("you don't have") || x.contains("you do not have") || x.contains("not obtained") || x.contains("not owned")
+					|| x.contains("you haven't") || x.contains("missing") || x.contains("click to view obtain") || x.contains("not unlocked")
+					|| x.contains("you don't own") || x.contains("you do not own") || x.contains("not in your bag")) return true;
+		}
+		return false;
 	}
 
 	/** Pure: "Accessory Bag (2/5)" → 2; no number → 1. */
@@ -266,6 +328,32 @@ final class Accessories {
 	/** The name as typed into the AH search (/ahs). */
 	static String search(String name) {
 		return name == null ? "" : name.replaceAll("§.", "").replaceAll("[^A-Za-z0-9 '\\-]", "").trim();
+	}
+
+	/** /nef acc scan: what NEF read from the last Accessory Bag page, to check it sees your accessories right. */
+	static void scanToChat() {
+		List<String> l = lastScan();
+		Saved s = saved();
+		int have = 0, miss = 0;
+		for (List<String> p : s.pages.values()) have += p.size();
+		for (List<String> p : s.missing.values()) miss += p.size();
+		Chat.say(HudFormatter.line("[NEF] ", HudFormatter.GOLD, String.format(Locale.ROOT, "Accessory Bag: %d pages read, %d you have, %d shown as missing.",
+				s.pages.size(), have, miss), HudFormatter.WHITE));
+		if (l.isEmpty()) {
+			Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, "Open your Accessory Bag (/ab or the SkyBlock menu) and flip through every page.", HudFormatter.GRAY));
+			return;
+		}
+		for (int i = 0; i < Math.min(12, l.size()); i++) Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, Ollama.cut(l.get(i), 180), HudFormatter.GRAY));
+		if (l.size() > 12) Chat.say(HudFormatter.line("  ", HudFormatter.GRAY, l.get(l.size() - 1), HudFormatter.GRAY));
+	}
+
+	/** Forget what was read from the bag (e.g. after selling accessories). */
+	static void reset() {
+		Saved s = saved();
+		s.pages.clear();
+		s.missing.clear();
+		s.bagAt = 0;
+		save();
 	}
 
 	/** /nef acc [missing|upgrades]: the cheapest 15 in chat, each with a link that opens the AH search. */
