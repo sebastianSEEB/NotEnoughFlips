@@ -252,6 +252,7 @@ final class Desk {
 			{"finance", "Coins", "your coins and your profit"},
 			{"market", "Bazaar", "prices, tips and market size"},
 			{"worth", "Worth it?", "buy or not, how long to hold, when to sell"},
+			{"acc", "Accessories", "missing and upgradable, cheapest first"},
 			{"ai", "AI", "local AI: patch notes, ask, trade coach"},
 			{"settings", "Settings", "everything you can change, in one place"}};
 
@@ -309,7 +310,7 @@ final class Desk {
 		p.text(FcfPanel.fit("- " + sub, w - w(title) - 24), x + 12 + w(title), y + 7, MUTED);
 		int bx = x + 8, by = y + 22, bw = w - 16, bh = h - 28;
 		boolean needsAh = !win.equals("market") && !win.equals("home") && !win.equals("holdings") && !win.equals("settings")
-				&& !win.equals("worth") && !win.equals("ai");
+				&& !win.equals("worth") && !win.equals("ai") && !win.equals("acc");
 		if (needsAh && n == null) {
 			p.text(FcfPanel.report() == null ? "Loading your auctions…" : "No auctions found yet. Your auctions are checked every 15 min.", bx, by + 4, MUTED);
 			p.text("Tip: open the FLIP panel (press E) to find something to buy or sell.", bx, by + 16, MUTED);
@@ -324,6 +325,7 @@ final class Desk {
 			case "market" -> market(p, bx, by, bw, bh);
 			case "worth" -> worth(p, bx, by, bw, bh);
 			case "ai" -> ai(p, bx, by, bw, bh);
+			case "acc" -> accessories(p, bx, by, bw, bh);
 			case "settings" -> settings(p, bx, by, bw, bh);
 			default -> home(p, bx, by, bw, bh, n, pos);
 		}
@@ -1125,6 +1127,48 @@ final class Desk {
 			case "seasons" -> seasons(p, x, y + 15, w, h - 15);
 			default -> bazaar(p, x, y + 15, w, h - 15);
 		}
+	}
+
+	// ---------------------------------------------------------------- Accessories
+	private static String accView = "all", accSort = "price";
+
+	/** Missing and upgradable accessories, cheapest first; click a row to open the cheapest BIN (/viewauction). */
+	private static void accessories(Highlight.Painter p, int x, int y, int w, int h) {
+		Accessories.Plan plan = Accessories.current();
+		int cx = chip(p, x, y, "All", accView.equals("all"), () -> { accView = "all"; page = 0; });
+		cx = chip(p, cx, y, "Missing", accView.equals("missing"), () -> { accView = "missing"; page = 0; });
+		cx = chip(p, cx, y, "Upgrades", accView.equals("upgrades"), () -> { accView = "upgrades"; page = 0; });
+		cx += 10;
+		cx = chip(p, cx, y, "Cheapest first", accSort.equals("price"), () -> { accSort = "price"; page = 0; });
+		chip(p, cx, y, "Best coins per MP", accSort.equals("mp"), () -> { accSort = "mp"; page = 0; });
+		if (plan == null) {
+			p.text("Loading the accessory list…", x, y + 18, MUTED);
+			return;
+		}
+		String src = Accessories.source();
+		String head = src == null ? "Open your Accessory Bag and click through every page so NEF knows what you have."
+				: String.format(Locale.ROOT, "You have %d accessories, %d of %d MP (base rarity) · from %s", plan.owned(), plan.mp(), plan.maxMp(), src);
+		p.text(FcfPanel.fit(head, w), x, y + 14, src == null ? AMBER : MUTED);
+		List<Accessories.Pick> list = new ArrayList<>();
+		for (Accessories.Pick k : plan.picks())
+			if (accView.equals("all") || accView.equals("missing") && !k.upgrade() || accView.equals("upgrades") && k.upgrade()) list.add(k);
+		if (accSort.equals("mp")) list.sort((a, b) -> Double.compare(a.perMp(), b.perMp()));
+		List<Row> rows = new ArrayList<>();
+		for (Accessories.Pick k : list) {
+			final String id = k.id(), name = k.name();
+			boolean direct = MarketBook.cheapestAuction(id) != null;
+			rows.add(new Row(new String[]{name, k.upgrade() ? "upgrade from " + k.fromName() : "missing",
+					k.rarity() == null ? "" : k.rarity().charAt(0) + k.rarity().substring(1).toLowerCase(Locale.ROOT), "+" + k.mpGain(),
+					fmt(k.price()), fmt(k.perMp()), direct ? "open" : "search"},
+					new int[]{0, k.upgrade() ? BLUE : AMBER, 0, GREEN, C_GOLD, 0, BLUE},
+					null, 0, () -> {
+						on = false;
+						Chat.command(Accessories.openCommand(id, name));
+					}));
+		}
+		table(p, x, y + 28, w, h - 28, new Col[]{new Col("Accessory", 0.30, false), new Col("Type", 0.22, false), new Col("Rarity", 0.11, false),
+				new Col("MP", 0.06, true), new Col("Price", 0.11, true), new Col("Per MP", 0.10, true), new Col("AH", 0.10, true)}, rows,
+				"Click a row: opens the cheapest BIN (/viewauction, like /neuah) · " + plan.unpriced() + " more have no AH price (craft / NPC / not sold)");
 	}
 
 	// ---------------------------------------------------------------- AI (Ollama on this PC)

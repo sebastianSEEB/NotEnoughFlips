@@ -70,6 +70,7 @@ final class MyWallet {
 					JsonObject me = member(root, uuid);
 					Unlocks.fromProfile(me);                                     // which recipes you have (craft flips)
 					Owned.fromProfile(me);
+					Accessories.fromProfile(me);                                 // accessory bag (Inventory API on)
 					FairySouls.fromProfile(me);                                  // souls collected, for the inventory corner                                       // and your sacks / storage
 				}
 				JsonObject w = parse(root, uuid);

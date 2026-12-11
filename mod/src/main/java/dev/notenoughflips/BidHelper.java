@@ -87,6 +87,7 @@ final class BidHelper {
 					DungeonLoot.paint(s, painter);
 					Experiments.paint(s, painter);
 					RecipeBook.scan(s);                                          // learns your recipes from the Recipe Book
+					Accessories.scan(s);                                         // learns your accessories from the Accessory Bag
 					if (s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) Desk.paint(s, painter);
 					DiscordButton.paint(s, painter);
 					if (cfg.listPriceFill) ListPrice.paint(s, painter);   // Create BIN Auction: suggested price

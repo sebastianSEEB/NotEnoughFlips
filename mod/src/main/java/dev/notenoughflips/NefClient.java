@@ -628,6 +628,18 @@ public final class NefClient implements ClientModInitializer {
 											AskNef.ask(StringArgumentType.getString(ctx, "question"));
 											return 1;
 										})))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("acc").executes(ctx -> {
+									Accessories.toChat("all");
+									return 1;
+								})
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("missing").executes(ctx -> {
+									Accessories.toChat("missing");
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("upgrades").executes(ctx -> {
+									Accessories.toChat("upgrades");
+									return 1;
+								})))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("coach").executes(ctx -> {
 									Coach.write(true);
 									return 1;

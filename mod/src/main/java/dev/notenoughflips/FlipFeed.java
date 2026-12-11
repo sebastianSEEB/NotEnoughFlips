@@ -117,7 +117,8 @@ final class FlipFeed {
 		String k = key[0];
 		double unit = a.get("starting_bid").getAsDouble() / Math.max(1, count[0]);
 		if (unit <= 0) return;
-		MarketBook.observe(k, unit, variant[0] == null || variant[0].isEmpty());   // lowest + plain price, kept on your PC
+		MarketBook.observe(k, unit, variant[0] == null || variant[0].isEmpty(),
+				a.has("uuid") ? a.get("uuid").getAsString() : null);           // lowest + plain price (+ its auction), kept on your PC
 		if (count[0] <= 1) MarketBook.observeSpec(k, unit, spec[0]);
 		NpcFlips.observe(a, k, unit, count[0]);                                   // under what an NPC pays?               // for "a copy at least as upgraded is listed for X"
 		if (!feed || k == null || k.startsWith("PET") || k.equals("ENCHANTED_BOOK")) return;

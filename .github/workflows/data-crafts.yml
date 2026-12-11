@@ -27,7 +27,9 @@ jobs:
           python-version: "3.12"
       - run: git clone -q --depth 1 https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO.git neu
       - run: set -o pipefail; python tools/craft_flips.py neu out | tee -a $GITHUB_STEP_SUMMARY
+      - run: set -o pipefail; python tools/accessories.py neu out/accessories.json | tee -a $GITHUB_STEP_SUMMARY
       - run: |
           tools/pages.sh clone site
           mkdir -p site/data && cp out/craft_flips.json site/data/
+          [ -f out/accessories.json ] && cp out/accessories.json site/data/ || true
           tools/pages.sh push site

@@ -29,6 +29,9 @@ final class MarketBook {
 	private static volatile Map<String, Item> book = Map.of();
 	private static volatile long updated;
 	private static Map<String, double[]> building = new HashMap<>();   // key → [lowest, listed, plain prices… (KEEP)]
+	// key → auction id of the cheapest BIN, so a click can open that exact auction (/viewauction), like NEU's /neuah
+	private static volatile Map<String, String> cheapest = Map.of();
+	private static Map<String, String> buildingCheapest = new HashMap<>();
 	private static boolean loaded;
 	// key → copy spec → {cheapest 3 BINs…, listed}: for "a copy at least as upgraded is listed for X" (memory only)
 	private static volatile Map<String, Map<Spec, double[]>> specs = Map.of();
@@ -59,12 +62,19 @@ final class MarketBook {
 	// ------------------------------------------------------------------ scan thread
 	static synchronized void begin() {
 		building = new HashMap<>();
+		buildingCheapest = new HashMap<>();
 		buildingSpecs = new HashMap<>();
 	}
 
 	/** One BIN from the scan: unit price, and whether this copy is plain (no stars, recomb, big enchants…). */
 	static synchronized void observe(String key, double unit, boolean plain) {
+		observe(key, unit, plain, null);
+	}
+
+	static synchronized void observe(String key, double unit, boolean plain, String uuid) {
 		if (key == null || unit <= 0) return;
+		double[] prev = building.get(key);
+		if (uuid != null && (prev == null || unit < prev[0])) buildingCheapest.put(key, uuid.replace("-", ""));
 		double[] b = building.computeIfAbsent(key, k -> {
 			double[] n = new double[2 + KEEP];
 			n[0] = Double.MAX_VALUE;
@@ -151,6 +161,8 @@ final class MarketBook {
 			m.put(e.getKey(), new Item(b[0], clean(plain), (int) b[1]));
 		}
 		building = new HashMap<>();
+		if (!buildingCheapest.isEmpty()) cheapest = buildingCheapest;
+		buildingCheapest = new HashMap<>();
 		if (m.isEmpty()) return;
 		book = m;
 		updated = ts;
@@ -184,6 +196,11 @@ final class MarketBook {
 	}
 
 	// ------------------------------------------------------------------ reading
+	/** Auction id of the cheapest BIN in the last scan (null until a scan has run this session). */
+	static String cheapestAuction(String key) {
+		return key == null ? null : cheapest.get(key);
+	}
+
 	static Item get(String key) {
 		load();
 		return key == null ? null : book.get(key);
