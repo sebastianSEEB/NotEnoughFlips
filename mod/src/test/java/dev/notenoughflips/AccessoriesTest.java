@@ -75,4 +75,24 @@ class AccessoriesTest {
 		assertEquals("Haste Talisman", Accessories.boughtItem("You purchased Haste Talisman for 85,000 coins!"));
 		assertEquals(null, Accessories.boughtItem("You already have this accessory or a higher tier in your Accessory Bag!"));
 	}
+
+	@Test
+	void theBagDecidesWhatIsMissing() {
+		// NEF's data has Haste Talisman as its own family, but the bag shows the Haste slot filled by the Ring
+		Map<String, Accessories.Acc> all = new java.util.HashMap<>(ALL);
+		all.put("HASTE_TALISMAN", new Accessories.Acc("HASTE_TALISMAN", "Haste Talisman", "COMMON", 3, "HASTE_TALISMAN", 0));
+		all.put("HASTE_RING", new Accessories.Acc("HASTE_RING", "Haste Ring", "UNCOMMON", 5, "HASTE_RING", 0));
+		Map<String, List<String>> fams = new java.util.HashMap<>(FAMS);
+		fams.put("HASTE_TALISMAN", List.of("HASTE_TALISMAN"));
+		fams.put("HASTE_RING", List.of("HASTE_RING"));
+		Map<String, Double> price = new java.util.HashMap<>(PRICE);
+		price.put("HASTE_TALISMAN", 85_000.0);
+		java.util.function.ToDoubleFunction<String> pf = id -> price.getOrDefault(id, 0.0);
+		Set<String> owned = Set.of("HASTE_RING", "SPEED_RING");
+		List<String> without = Accessories.plan(all, fams, owned, null, pf).picks().stream().map(Accessories.Pick::id).toList();
+		assertTrue(without.contains("HASTE_TALISMAN"), "old behaviour: the data alone gets it wrong");
+		List<String> with = Accessories.plan(all, fams, owned, Set.of("BAT_TALISMAN", "HEGEMONY_ARTIFACT"), pf).picks().stream().map(Accessories.Pick::id).toList();
+		assertFalse(with.contains("HASTE_TALISMAN"), "the bag shows the Haste slot as yours");
+		assertEquals(List.of("BAT_TALISMAN", "SPEED_ARTIFACT", "HEGEMONY_ARTIFACT"), with, "missing from the bag + upgrades of what you have");
+	}
 }

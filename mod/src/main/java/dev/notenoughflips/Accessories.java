@@ -329,8 +329,25 @@ final class Accessories {
 	 * family you have, the next tier up (Magical Power gained = its MP minus the one it replaces). Cheapest first.
 	 */
 	static Plan plan(Map<String, Acc> all, Map<String, List<String>> fams, Set<String> owned, ToDoubleFunction<String> price) {
+		return plan(all, fams, owned, null, price);
+	}
+
+	/**
+	 * With {@code bagMissing} (the gray slots of the 0.27.3 Accessory Bag, which has one slot per family and shows your
+	 * best tier in it) only those families count as missing: Hypixel's own grouping, so a lower tier of something you
+	 * have is never suggested, even where NEF's family data is incomplete. Null = no bag scan, use NEF's families.
+	 */
+	static Plan plan(Map<String, Acc> all, Map<String, List<String>> fams, Set<String> owned, Set<String> bagMissing, ToDoubleFunction<String> price) {
 		List<Pick> picks = new ArrayList<>();
 		int have = 0, mp = 0, unpriced = 0, maxMp = 0;
+		Set<String> missingFams = null;
+		if (bagMissing != null) {
+			missingFams = new HashSet<>();
+			for (String id : bagMissing) {
+				Acc a = all.get(id);
+				if (a != null) missingFams.add(a.family());
+			}
+		}
 		for (Map.Entry<String, List<String>> e : fams.entrySet()) {
 			List<String> m = e.getValue();
 			maxMp += all.get(m.get(m.size() - 1)).mp();
@@ -343,11 +360,13 @@ final class Accessories {
 				if (top + 1 < m.size()) {
 					Acc next = all.get(m.get(top + 1));
 					double p = price.applyAsDouble(next.id());
+					if (next.mp() - cur.mp() <= 0) continue;                     // no Magical Power gained (e.g. Broken → Cracked Piggy Bank): not worth listing
 					if (p > 0) picks.add(new Pick(next.id(), next.name(), next.rarity(), next.mp() - cur.mp(), p, true, cur.name()));
 					else unpriced++;
 				}
 				continue;
 			}
+			if (missingFams != null && !missingFams.contains(e.getKey())) continue;     // the bag doesn't list it as missing
 			Acc best = null;
 			double bestP = 0;
 			for (String id : m) {
@@ -368,7 +387,14 @@ final class Accessories {
 	static Plan current() {
 		JsonObject j = data();
 		if (j == null) return null;
-		return plan(all(j), families(j), owned(), Accessories::price);
+		Saved s = saved();
+		Set<String> bagMissing = null;
+		if (!s.missing.isEmpty() && s.bagAt > 0) {
+			bagMissing = new HashSet<>();
+			for (List<String> l : s.missing.values()) bagMissing.addAll(l);
+			bagMissing.removeAll(s.covered);
+		}
+		return plan(all(j), families(j), owned(), bagMissing, Accessories::price);
 	}
 
 	/** Lowest BIN; a few accessories trade on the bazaar instead. 0 = no price. */
