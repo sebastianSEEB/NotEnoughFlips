@@ -49,6 +49,7 @@ final class Accessories {
 		Map<Integer, List<String>> missing = new TreeMap<>(); // Accessory Bag page → ids the bag shows as not owned (0.27.3 bag)
 		List<String> api = new ArrayList<>();
 		List<String> covered = new ArrayList<>();             // Hypixel said "you already have this or a higher tier"
+		List<String> extra = new ArrayList<>();               // seen as yours in a search / filtered bag view
 		long bagAt, apiAt;
 	}
 
@@ -72,6 +73,7 @@ final class Accessories {
 			if (saved.pages == null) saved.pages = new TreeMap<>();
 			if (saved.missing == null) saved.missing = new TreeMap<>();
 			if (saved.covered == null) saved.covered = new ArrayList<>();
+			if (saved.extra == null) saved.extra = new ArrayList<>();
 			if (saved.api == null) saved.api = new ArrayList<>();
 		}
 		return saved;
@@ -135,6 +137,7 @@ final class Accessories {
 		if (s.bagAt >= s.apiAt) for (List<String> p : s.missing.values()) out.removeAll(p);
 		for (List<String> p : s.pages.values()) out.addAll(p);
 		out.addAll(s.covered);
+		out.addAll(s.extra);
 		return out;
 	}
 
@@ -284,12 +287,24 @@ final class Accessories {
 		if (!named && have.size() + not.size() < 10) return;
 		lastScan = dump;
 		if (have.isEmpty() && not.isEmpty()) return;                    // still loading
-		System.out.println("[NEF] Accessory Bag \"" + title + "\" page " + page + ": " + have.size() + " have, " + not.size() + " missing");
-		if (!named) page = 100 + Math.floorMod(title.hashCode(), 1000);
 		Saved sv = saved();
+		long now = System.currentTimeMillis();
+		boolean numbered = title.matches(".*\\(\\d+/\\d+\\).*");
+		if (!numbered || !named) {
+			// a search, filter or detail view: only learn what you HAVE from it, never overwrite a page
+			boolean added = false;
+			for (String id : have) if (!sv.extra.contains(id)) { sv.extra.add(id); added = true; }
+			if (added) save();
+			System.out.println("[NEF] Accessory Bag view \"" + title + "\": " + have.size() + " have (kept), " + not.size() + " missing (ignored)");
+			return;
+		}
+		int before = sv.pages.getOrDefault(page, List.of()).size() + sv.missing.getOrDefault(page, List.of()).size();
+		if (have.size() + not.size() < before && now - sv.bagAt < 10 * 60_000L) return;   // page still loading: keep the full read
+		System.out.println("[NEF] Accessory Bag \"" + title + "\" page " + page + ": " + have.size() + " have, " + not.size() + " missing");
 		sv.pages.put(page, have);
 		sv.missing.put(page, not);
-		sv.bagAt = System.currentTimeMillis();
+		sv.extra.removeAll(not);                                   // sold or taken out since
+		sv.bagAt = now;
 		save();
 	}
 
@@ -392,7 +407,7 @@ final class Accessories {
 		if (!s.missing.isEmpty() && s.bagAt > 0) {
 			bagMissing = new HashSet<>();
 			for (List<String> l : s.missing.values()) bagMissing.addAll(l);
-			bagMissing.removeAll(s.covered);
+			bagMissing.removeAll(owned());                       // anything seen as yours anywhere wins
 		}
 		return plan(all(j), families(j), owned(), bagMissing, Accessories::price);
 	}
@@ -446,6 +461,7 @@ final class Accessories {
 		s.pages.clear();
 		s.missing.clear();
 		s.covered.clear();
+		s.extra.clear();
 		s.bagAt = 0;
 		save();
 	}
