@@ -56,6 +56,7 @@ class FairySoulsTest {
 		assertEquals("farming_1", FairySouls.islandFor(" The Barn"));
 		assertEquals("mining_3", FairySouls.islandFor("Dwarven Mines"));
 		assertEquals("hub", FairySouls.islandFor("Hub"));
+		assertEquals("mining_1", FairySouls.islandFor("Golemheart"));
 	}
 
 	@Test
@@ -64,6 +65,7 @@ class FairySoulsTest {
 			assertTrue(in != null, "the Fairy Soul table must ship inside the mod");
 			Map<String, List<int[]>> m = FairySouls.parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
 			assertTrue(m.get("hub").size() >= 70);
+			assertEquals(15, m.get("mining_1").size(), "the revamped Gold Mine has 15 souls");
 			for (String k : new String[]{"combat_1", "combat_3", "crimson_isle", "foraging_1", "farming_1", "mining_1", "mining_2", "mining_3",
 					"winter", "dungeon_hub"})
 				assertTrue(m.containsKey(k) && !m.get(k).isEmpty(), k);

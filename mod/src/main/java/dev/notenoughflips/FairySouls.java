@@ -62,6 +62,7 @@ final class FairySouls {
 			Map.entry("the barn", "farming_1"),
 			Map.entry("mushroom desert", "farming_1"),
 			Map.entry("gold mine", "mining_1"),
+			Map.entry("golemheart", "mining_1"),                         // the Gold Mine after its revamp
 			Map.entry("deep caverns", "mining_2"),
 			Map.entry("dwarven mines", "mining_3"),
 			Map.entry("jerry's workshop", "winter"),
