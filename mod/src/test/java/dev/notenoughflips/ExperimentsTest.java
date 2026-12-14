@@ -39,6 +39,18 @@ class ExperimentsTest {
 	}
 
 	@Test
+	void chronomatronTabListsStepsPerColour() {
+		Experiments.Chrono c = new Experiments.Chrono();
+		Set<Integer> red = Set.of(10, 19), blue = Set.of(12, 21), green = Set.of(14, 23);
+		for (Set<Integer> s : java.util.List.of(red, blue, red, green, red)) { c.watch(s); c.watch(Set.of()); }
+		var tab = c.tab();
+		assertEquals(java.util.List.of(1, 3, 5), tab.get(red));
+		assertEquals(java.util.List.of(2), tab.get(blue));
+		assertEquals(java.util.List.of(4), tab.get(green));
+		assertEquals(java.util.List.of(red, blue, green), new java.util.ArrayList<>(tab.keySet()), "strings in first-played order");
+	}
+
+	@Test
 	void ultrasequencerKeepsTheNumbers() {
 		Experiments.Ultra u = new Experiments.Ultra();
 		u.watch(Map.of(11, 2, 14, 1, 30, 3));

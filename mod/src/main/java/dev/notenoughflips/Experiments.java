@@ -21,8 +21,9 @@ import net.minecraft.world.item.component.ItemLore;
  * Experimentation Table helpers: they show what to click, you click it. Hypixel allows solvers that only highlight;
  * nothing here clicks for you.
  * <ul>
- * <li>Chronomatron: remembers the order the colours flash; on your turn the next colour is outlined green (with a 1)
- * and the one after yellow (2).</li>
+ * <li>Chronomatron: remembers the order the colours flash and writes it under each colour like a guitar tab (red
+ * played 1st and 4th shows "1 4" under red); on your turn played steps go grey, the next is green and outlined, the one
+ * after yellow.</li>
  * <li>Ultrasequencer: remembers the numbers before they're hidden; on your turn every square shows its number, the
  * next one green, the one after yellow.</li>
  * <li>Superpairs: remembers every tile you've turned over and shows it after it flips back; matching pairs get the
@@ -80,6 +81,13 @@ final class Experiments {
 		Set<Integer> next(int ahead) {
 			int i = done + ahead;
 			return i < seq.size() ? seq.get(i) : Set.of();
+		}
+
+		/** Each colour ("string") → the steps it's played on, 1-based, in the order the strings first appear. */
+		Map<Set<Integer>, List<Integer>> tab() {
+			Map<Set<Integer>, List<Integer>> out = new LinkedHashMap<>();
+			for (int i = 0; i < seq.size(); i++) out.computeIfAbsent(seq.get(i), k -> new ArrayList<>()).add(i + 1);
+			return out;
 		}
 	}
 
@@ -223,9 +231,10 @@ final class Experiments {
 					chrono.watch(lit);
 				} else {
 					chrono.yourTurn();
-					for (int i : chrono.next(1)) mark(p, box, slots.get(i), 0xFFFFFF55, "2");
-					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, "1");
+					for (int i : chrono.next(1)) mark(p, box, slots.get(i), 0xFFFFFF55, null);
+					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, null);
 				}
+				tab(p, box, slots, chrono, w);
 				label(p, box, "Sequence " + chrono.seq.size() + (w ? "  (watching)" : "  · step " + (chrono.done + 1)));
 			}
 			case ULTRA -> {
@@ -285,6 +294,51 @@ final class Experiments {
 				chrono.clicked(i);
 				ultra.clicked(i);
 				return;
+			}
+		}
+	}
+
+	/** Under each colour: the steps it's played on, wrapped to the column's width. */
+	private static void tab(Highlight.Painter p, int[] box, List<Slot> slots, Chrono c, boolean watching) {
+		for (var e : c.tab().entrySet()) {
+			int bottom = Integer.MIN_VALUE, left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
+			for (int i : e.getKey()) if (i < slots.size()) bottom = Math.max(bottom, slots.get(i).y);
+			if (bottom == Integer.MIN_VALUE) continue;
+			for (int i : e.getKey()) {
+				Slot sl = slots.get(i);
+				if (sl.y != bottom) continue;
+				left = Math.min(left, sl.x);
+				right = Math.max(right, sl.x + 16);
+			}
+			int x0 = box[0] + left - 1, width = Math.max(18, right - left + 2), y = box[1] + bottom + 17;
+			List<List<Integer>> lines = new ArrayList<>();
+			List<Integer> line = new ArrayList<>();
+			int used = 0;
+			for (int step : e.getValue()) {
+				int sw = w(String.valueOf(step)) + (line.isEmpty() ? 0 : 3);
+				if (!line.isEmpty() && used + sw > width) {
+					lines.add(line);
+					line = new ArrayList<>();
+					sw = w(String.valueOf(step));
+					used = 0;
+				}
+				line.add(step);
+				used += sw;
+			}
+			if (!line.isEmpty()) lines.add(line);
+			for (List<Integer> l : lines) {
+				int lw = -3;
+				for (int step : l) lw += w(String.valueOf(step)) + 3;
+				int x = x0 + (width - lw) / 2;
+				p.fill(x - 1, y - 1, x + lw + 1, y + 9, 0xC0000000);
+				for (int step : l) {
+					String t = String.valueOf(step);
+					int col = watching ? (step == c.seq.size() ? 0xFF55FFFF : 0xFFFFFFFF)
+							: step <= c.done ? 0xFF777777 : step == c.done + 1 ? 0xFF55FF55 : step == c.done + 2 ? 0xFFFFFF55 : 0xFFFFFFFF;
+					p.text(t, x, y, col);
+					x += w(t) + 3;
+				}
+				y += 10;
 			}
 		}
 	}
