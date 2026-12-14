@@ -252,7 +252,8 @@ final class Devices {
 	static void paint(Paint p, int w, int h) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || NefSecrets.screenOpen()) return;
-		Score.paint(p);
+		Score.paint(p, w, h);
+		Highlights.paint(new View(p, mc, Waypoints.camera(mc), mc.player.getYRot(), mc.player.getXRot(), mc.options.fov().get(), w, h));
 		String line = status != null ? status : Livid.status();
 		if (line == null) return;
 		int y0 = 136;                                                         // under the secrets and puzzle lines

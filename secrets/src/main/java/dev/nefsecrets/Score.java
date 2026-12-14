@@ -95,7 +95,12 @@ final class Score {
 	private static boolean mimic, prince, bloodDone, inBoss;
 	private static String floor = "";
 	private static int[] last;
+	private static Run lastRun;
 	private static int away;
+	/** Milestone banners: the one on show and when it went up; each fires once per run. */
+	private static String banner;
+	private static long bannerAt;
+	private static boolean saidS, saidSPlus;
 
 	static void reset() {
 		startedAt = 0;
@@ -105,7 +110,23 @@ final class Score {
 		mimic = prince = bloodDone = inBoss = false;
 		floor = "";
 		last = null;
+		lastRun = null;
 		away = 0;
+		banner = null;
+		saidS = saidSPlus = false;
+	}
+
+	/** Pure: the banner to show when the score crosses a milestone, or null. {saidS, saidSPlus} are updated. */
+	static String milestone(int score, boolean[] said) {
+		if (score >= 300 && !said[1]) {
+			said[0] = said[1] = true;
+			return "S+ reached! (300)";
+		}
+		if (score >= 270 && !said[0]) {
+			said[0] = true;
+			return "S reached! (270)";
+		}
+		return null;
 	}
 
 	static void onChat(String raw) {
@@ -175,18 +196,65 @@ final class Score {
 		int secs = (int) Math.max(0, (System.currentTimeMillis() - startedAt) / 1000);
 		secretsSeen = Math.max(secretsSeen, Progress.percent);           // the % stays known in the boss room too
 		double secrets = secretsSeen;
-		last = score(new Run(floor, completedRooms, cleared, secrets, puzzlesUnfinished, deaths, crypts, mimic, prince, bloodDone,
-				inBoss, secs));
+		lastRun = new Run(floor, completedRooms, cleared, secrets, puzzlesUnfinished, deaths, crypts, mimic, prince, bloodDone,
+				inBoss, secs);
+		last = score(lastRun);
+		if (cleared > 0) {                                                 // the estimate means little before any room is done
+			boolean[] said = {saidS, saidSPlus};
+			String b = milestone(last[4], said);
+			saidS = said[0];
+			saidSPlus = said[1];
+			if (b != null) {
+				banner = b;
+				bannerAt = System.currentTimeMillis();
+			}
+		}
 	}
 
-	static void paint(Paint p) {
+	/** Pure: the score box's lines, {text, argb}. */
+	static java.util.List<Object[]> lines(int[] s, Run r) {
+		int[] rules = floorRules(r.floor());
+		int need = rules == null ? 100 : rules[0], limit = rules == null ? 600 : rules[1];
+		int col = s[4] >= 300 ? 0xFF55FF55 : s[4] >= 270 ? 0xFFFFFF55 : 0xFFFF5555;
+		boolean mimicFloor = r.floor().endsWith("6") || r.floor().endsWith("7");
+		java.util.List<Object[]> out = new java.util.ArrayList<>();
+		out.add(new Object[]{"Score " + s[4] + " · " + grade(s[4]) + (s[4] >= 300 ? "  ✔" : "  (" + (300 - s[4]) + " to S+)"), col});
+		out.add(new Object[]{"Skill " + s[0] + "   deaths " + r.deaths() + " · puzzles left " + r.puzzlesUnfinished(),
+				s[0] >= 100 ? 0xFF55FF55 : 0xFFFFFFFF});
+		out.add(new Object[]{"Explore " + s[1] + "   secrets " + Math.round(r.secretsPct()) + "%/" + need + "% · rooms "
+				+ Math.round(r.clearedPct()) + "%", s[1] >= 100 ? 0xFF55FF55 : 0xFFFFFFFF});
+		out.add(new Object[]{"Speed " + s[2] + "   " + clock(r.seconds()) + " / " + clock(limit), s[2] >= 100 ? 0xFF55FF55 : 0xFFFFAA00});
+		out.add(new Object[]{"Bonus " + s[3] + "   crypts " + Math.min(5, r.crypts()) + "/5"
+				+ (mimicFloor ? " · mimic " + (r.mimic() ? "✔" : "✖") : "") + " · prince " + (r.prince() ? "✔" : "✖"),
+				r.crypts() >= 5 ? 0xFF55FF55 : 0xFFFFFFFF});
+		return out;
+	}
+
+	static String clock(int secs) {
+		return secs / 60 + ":" + String.format("%02d", secs % 60);
+	}
+
+	/** Skyblocker-style score box on the right, plus a banner when S or S+ is reached. */
+	static void paint(Paint p, int w, int h) {
 		Minecraft mc = Minecraft.getInstance();
-		if (last == null || mc.player == null || NefSecrets.screenOpen()) return;
-		int s = last[4];
-		String text = "Score ≈ " + s + " (" + grade(s) + ")" + (s >= 300 ? " ✔ S+" : " · " + (300 - s) + " to S+")
-				+ "  skill " + last[0] + " · explore " + last[1] + " · speed " + last[2] + " · bonus " + last[3];
-		int y0 = 100;
-		p.fill(2, y0 - 2, 2 + mc.font.width(text) + 6, y0 + 10, 0xB0000000);
-		p.text(text, 5, y0, s >= 300 ? 0xFF55FF55 : s >= 270 ? 0xFFFFFF55 : 0xFFFF5555);
+		if (last == null || lastRun == null || mc.player == null || NefSecrets.screenOpen()) return;
+		java.util.List<Object[]> ls = lines(last, lastRun);
+		int bw = 0;
+		for (Object[] l : ls) bw = Math.max(bw, mc.font.width((String) l[0]));
+		int x = w - bw - 8, y = h / 2 - 40;
+		p.fill(x - 4, y - 4, w - 2, y + ls.size() * 11 + 1, 0xB0000000);
+		p.fill(x - 4, y - 4, x - 3, y + ls.size() * 11 + 1, (int) ls.get(0)[1]);       // a stripe in the grade's colour
+		for (Object[] l : ls) {
+			p.text((String) l[0], x, y, (int) l[1]);
+			y += 11;
+		}
+		if (banner != null && System.currentTimeMillis() - bannerAt < 4000) {
+			int tw = mc.font.width(banner), bx = (w - tw) / 2, by = h / 4;
+			int c = banner.startsWith("S+") ? 0xFF55FF55 : 0xFFFFFF55;
+			p.fill(bx - 8, by - 6, bx + tw + 8, by + 14, 0xD0000000);
+			p.fill(bx - 8, by - 6, bx + tw + 8, by - 5, c);
+			p.fill(bx - 8, by + 13, bx + tw + 8, by + 14, c);
+			p.text(banner, bx, by, c);
+		}
 	}
 }

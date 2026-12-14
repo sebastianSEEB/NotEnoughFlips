@@ -51,6 +51,30 @@ record View(Paint p, Minecraft mc, double[] cam, double yaw, double pitch, doubl
 		}
 	}
 
+	/** The outline of a world box (an entity's hitbox), drawn edge by edge in screen space. */
+	void box(double x1, double y1, double z1, double x2, double y2, double z2, int col) {
+		double[][] c = new double[8][];
+		for (int i = 0; i < 8; i++)
+			c[i] = at((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? z1 : z2);
+		for (int i = 0; i < 8; i++)
+			for (int bit = 1; bit < 8; bit <<= 1) {
+				int j = i | bit;
+				if (j == i) continue;
+				edge(c[i], c[j], col);
+			}
+	}
+
+	private void edge(double[] a, double[] b, int col) {
+		if (a[2] <= 0.05 || b[2] <= 0.05) return;                            // behind the camera
+		if (Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) > w || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > h) return;
+		int steps = (int) Math.min(400, Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])));
+		for (int i = 0; i <= steps; i++) {
+			double t = steps == 0 ? 0 : (double) i / steps;
+			int sx = (int) (a[0] + (b[0] - a[0]) * t), sy = (int) (a[1] + (b[1] - a[1]) * t);
+			p.fill(sx, sy, sx + 1, sy + 1, col);
+		}
+	}
+
 	private static double sq(double v) {
 		return v * v;
 	}

@@ -58,6 +58,7 @@ public final class NefSecrets implements ClientModInitializer {
 				Puzzles.tick(mc);
 				Devices.tick(mc);
 				Livid.tick(mc);
+				if (ticks % 5 == 0) Highlights.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -127,6 +128,12 @@ public final class NefSecrets implements ClientModInitializer {
 							Waypoints.showAll = !Waypoints.showAll;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.showAll
 									? "Showing every secret in the room." : "Showing only where to go next.")));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("highlights").executes(ctx -> {
+							Highlights.enabled = !Highlights.enabled;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Starred mob, bat and key highlights "
+									+ (Highlights.enabled ? "on." : "off.")));
 							return 1;
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("puzzles").executes(ctx -> {

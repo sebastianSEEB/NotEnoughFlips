@@ -65,12 +65,16 @@ off. Superboom walls aren't marked for it: those still need TNT.
 
 ## Score and Master Mode
 
-- Score estimate: a line above the secrets shows the run's score as it goes (skill, exploration, speed and bonus),
-  the grade, and how many points are still missing for S+ (300). It reads rooms, secrets, crypts, puzzles and
+- Score estimate: a box on the right shows the run's score as it goes, in the style of Skyblocker's score HUD: the
+  total and grade, then a line each for skill (deaths, puzzles left), exploration (secrets against what the floor
+  needs, rooms cleared), speed (run time against the floor's limit) and bonus (crypts, Mimic, Prince). A banner
+  shows once when the estimate reaches 270 (S) and once at 300 (S+); nothing is sent to party chat. It reads rooms, secrets, crypts, puzzles and
   deaths from the tab list, sidebar and chat. It's an estimate: Paul's +10 and the Spirit pet's death discount
   aren't counted.
 - Master Mode: every helper works on Master floors too. S+ there needs every secret, so the secret waypoints keep
   going until 100%; the Floor 7 helpers work in M7.
+- Highlights: starred mobs (the ✯ on their name tag) get an orange outline, secret bats a pink one, and the Wither
+  and Blood Keys an aqua marker, through walls. They only draw; `/nefsecrets highlights` turns them off.
 - Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
 
 ## Commands
@@ -79,6 +83,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
 - `/nefsecrets off` / `on` - hide or show the waypoints
 - `/nefsecrets all` - toggle between the next step only and every secret in the room
 - `/nefsecrets puzzles` - puzzle helpers on/off
+- `/nefsecrets highlights` - starred mob, bat and key highlights on/off
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 
