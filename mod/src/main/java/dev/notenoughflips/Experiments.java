@@ -22,8 +22,8 @@ import net.minecraft.world.item.component.ItemLore;
  * nothing here clicks for you.
  * <ul>
  * <li>Chronomatron: remembers the order the colours flash and writes it under each colour like a guitar tab (red
- * played 1st and 4th shows "1 4" under red); on your turn played steps go grey, the next is green and outlined, the one
- * after yellow.</li>
+ * played 1st and 4th shows "1 4" under red); on your turn played steps go grey and only the colour to press now is
+ * highlighted green (nothing is highlighted while it plays the sequence).</li>
  * <li>Ultrasequencer: remembers the numbers before they're hidden; on your turn every square shows its number, the
  * next one green, the one after yellow.</li>
  * <li>Superpairs: remembers every tile you've turned over and shows it after it flips back; matching pairs get the
@@ -231,8 +231,7 @@ final class Experiments {
 					chrono.watch(lit);
 				} else {
 					chrono.yourTurn();
-					for (int i : chrono.next(1)) mark(p, box, slots.get(i), 0xFFFFFF55, null);
-					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, null);
+					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, null);   // only the colour to press now
 				}
 				tab(p, box, slots, chrono, w);
 				label(p, box, "Sequence " + chrono.seq.size() + (w ? "  (watching)" : "  · step " + (chrono.done + 1)));
@@ -334,7 +333,7 @@ final class Experiments {
 				for (int step : l) {
 					String t = String.valueOf(step);
 					int col = watching ? (step == c.seq.size() ? 0xFF55FFFF : 0xFFFFFFFF)
-							: step <= c.done ? 0xFF777777 : step == c.done + 1 ? 0xFF55FF55 : step == c.done + 2 ? 0xFFFFFF55 : 0xFFFFFFFF;
+							: step <= c.done ? 0xFF777777 : step == c.done + 1 ? 0xFF55FF55 : 0xFFFFFFFF;
 					p.text(t, x, y, col);
 					x += w(t) + 3;
 				}
