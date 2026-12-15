@@ -21,9 +21,9 @@ import net.minecraft.world.item.component.ItemLore;
  * Experimentation Table helpers: they show what to click, you click it. Hypixel allows solvers that only highlight;
  * nothing here clicks for you.
  * <ul>
- * <li>Chronomatron: remembers the order the colours flash and writes it under each colour like a guitar tab (red
- * played 1st and 4th shows "1 4" under red); on your turn played steps go grey and only the colour to press now is
- * highlighted green (nothing is highlighted while it plays the sequence).</li>
+ * <li>Chronomatron: remembers the order the colours flash; on your turn it writes it under each colour like a guitar
+ * tab (red played 1st and 4th shows "1 4" under red), greys out what you've pressed and highlights only the colour to
+ * press now. Nothing is drawn on the board while it plays the sequence.</li>
  * <li>Ultrasequencer: remembers the numbers before they're hidden; on your turn every square shows its number, the
  * next one green, the one after yellow.</li>
  * <li>Superpairs: remembers every tile you've turned over and shows it after it flips back; matching pairs get the
@@ -50,45 +50,70 @@ final class Experiments {
 
 	// ---- Chronomatron: pure tracker ----
 
-	/** Feeds what's lit each frame; builds the sequence while you watch and walks it while you click. */
+	/**
+	 * Follows the colours (not the slots: a colour's squares light up one packet at a time, and half-lit columns used to
+	 * turn into extra steps). Each round the game replays the whole sequence; the n-th flash of a replay is step n, so a
+	 * flash seen twice can't add a step, and a step misread once is put right by the next replay.
+	 */
 	static final class Chrono {
-		final List<Set<Integer>> seq = new ArrayList<>();
+		final List<String> seq = new ArrayList<>();
 		int done;                                    // steps you've clicked this round
-		private Set<Integer> lit = Set.of();
+		private int shown;                           // flashes seen in this replay
+		private String lit;
 		private boolean watching = true;
 
-		/** Every frame while it's showing: the slots lit right now (empty between flashes). */
-		void watch(Set<Integer> nowLit) {
-			if (!watching) {                          // a new round: it replays the whole sequence
+		/** Every frame while it's showing: the colour lit right now, null between flashes. */
+		void watch(String nowLit) {
+			if (!watching) {                          // a new round: the replay starts from step 1
 				watching = true;
-				seq.clear();
+				shown = 0;
 				done = 0;
+				lit = null;
 			}
-			if (!nowLit.isEmpty() && !nowLit.equals(lit)) seq.add(new TreeSet<>(nowLit));
+			if (nowLit != null && !nowLit.equals(lit)) {
+				if (shown < seq.size()) seq.set(shown, nowLit);
+				else seq.add(nowLit);
+				shown++;
+			}
 			lit = nowLit;
 		}
 
 		void yourTurn() {
+			if (watching && shown > 0 && shown < seq.size()) seq.subList(shown, seq.size()).clear();
 			watching = false;
-			lit = Set.of();
+			lit = null;
 		}
 
-		/** You clicked a slot on your turn. */
-		void clicked(int slot) {
-			if (!watching && done < seq.size() && seq.get(done).contains(slot)) done++;
+		/** You clicked a square of this colour on your turn. */
+		void clicked(String colour) {
+			if (!watching && colour != null && done < seq.size() && seq.get(done).equals(colour)) done++;
 		}
 
-		Set<Integer> next(int ahead) {
-			int i = done + ahead;
-			return i < seq.size() ? seq.get(i) : Set.of();
+		String next() {
+			return done < seq.size() ? seq.get(done) : null;
 		}
 
-		/** Each colour ("string") → the steps it's played on, 1-based, in the order the strings first appear. */
-		Map<Set<Integer>, List<Integer>> tab() {
-			Map<Set<Integer>, List<Integer>> out = new LinkedHashMap<>();
+		/** Each colour → the steps it's played on, 1-based, in the order the colours first appear. */
+		Map<String, List<Integer>> tab() {
+			Map<String, List<Integer>> out = new LinkedHashMap<>();
 			for (int i = 0; i < seq.size(); i++) out.computeIfAbsent(seq.get(i), k -> new ArrayList<>()).add(i + 1);
 			return out;
 		}
+	}
+
+	/** "minecraft:red_stained_glass" / "minecraft:red_terracotta" → "red"; null for anything that isn't a colour square. */
+	static String colour(String id) {
+		String i = id.substring(id.indexOf(':') + 1);
+		for (String suf : new String[]{"_stained_glass_pane", "_stained_glass", "_terracotta"})
+			if (i.endsWith(suf)) return i.substring(0, i.length() - suf.length());
+		return null;
+	}
+
+	/** Pure: the colour lit this frame, given the colours lit and the one lit last frame (mid-change both can show). */
+	static String litNow(Set<String> litColours, String before) {
+		if (litColours.isEmpty()) return null;
+		for (String c : litColours) if (!c.equals(before)) return c;
+		return before;
 	}
 
 	// ---- Ultrasequencer: pure tracker ----
@@ -163,6 +188,7 @@ final class Experiments {
 
 	private static Screen current;
 	private static Chrono chrono = new Chrono();
+	private static String chronoLit;
 	private static Ultra ultra = new Ultra();
 	private static Pairs pairs = new Pairs();
 	private static final int[] PAIR_COLORS = {0xFF55FF55, 0xFF55FFFF, 0xFFFFFF55, 0xFFFF5555, 0xFF5555FF, 0xFFFFAA00,
@@ -215,6 +241,7 @@ final class Experiments {
 		if (s != current) {                                                  // a new game
 			current = s;
 			chrono = new Chrono();
+			chronoLit = null;
 			ultra = new Ultra();
 			pairs = new Pairs();
 		}
@@ -226,15 +253,23 @@ final class Experiments {
 			case CHRONO -> {
 				if (w == null) return;
 				if (w) {
-					Set<Integer> lit = new TreeSet<>();
-					for (int i = 0; i < n; i++) if (id(slots.get(i).getItem()).endsWith("terracotta")) lit.add(i);
-					chrono.watch(lit);
+					Set<String> lit = new TreeSet<>();
+					for (int i = 0; i < n; i++) {
+						String id = id(slots.get(i).getItem());
+						if (id.endsWith("terracotta") && colour(id) != null) lit.add(colour(id));
+					}
+					chronoLit = litNow(lit, chronoLit);
+					chrono.watch(chronoLit);
+					label(p, box, "Watching · " + chrono.seq.size() + " so far");          // nothing drawn on the board meanwhile
 				} else {
 					chrono.yourTurn();
-					for (int i : chrono.next(0)) mark(p, box, slots.get(i), 0xFF55FF55, null);   // only the colour to press now
+					chronoLit = null;
+					String next = chrono.next();
+					for (int i = 0; i < n; i++)                                            // only the colour to press now
+						if (next != null && next.equals(colour(id(slots.get(i).getItem())))) mark(p, box, slots.get(i), 0xFF55FF55, null);
+					tab(p, box, slots, n, chrono);
+					label(p, box, "Step " + Math.min(chrono.done + 1, chrono.seq.size()) + " of " + chrono.seq.size());
 				}
-				tab(p, box, slots, chrono, w);
-				label(p, box, "Sequence " + chrono.seq.size() + (w ? "  (watching)" : "  · step " + (chrono.done + 1)));
 			}
 			case ULTRA -> {
 				if (w == null) return;
@@ -290,21 +325,22 @@ final class Experiments {
 			Slot sl = slots.get(i);
 			int x = box[0] + sl.x, y = box[1] + sl.y;
 			if (mx >= x && mx < x + 16 && my >= y && my < y + 16) {
-				chrono.clicked(i);
+				chrono.clicked(colour(id(sl.getItem())));
 				ultra.clicked(i);
 				return;
 			}
 		}
 	}
 
-	/** Under each colour: the steps it's played on, wrapped to the column's width. */
-	private static void tab(Highlight.Painter p, int[] box, List<Slot> slots, Chrono c, boolean watching) {
+	/** On your turn, under each colour's column: the steps it's played on, wrapped to the column's width. */
+	private static void tab(Highlight.Painter p, int[] box, List<Slot> slots, int n, Chrono c) {
 		for (var e : c.tab().entrySet()) {
+			List<Slot> col = new ArrayList<>();
+			for (int i = 0; i < n; i++) if (e.getKey().equals(colour(id(slots.get(i).getItem())))) col.add(slots.get(i));
+			if (col.isEmpty()) continue;
 			int bottom = Integer.MIN_VALUE, left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
-			for (int i : e.getKey()) if (i < slots.size()) bottom = Math.max(bottom, slots.get(i).y);
-			if (bottom == Integer.MIN_VALUE) continue;
-			for (int i : e.getKey()) {
-				Slot sl = slots.get(i);
+			for (Slot sl : col) bottom = Math.max(bottom, sl.y);
+			for (Slot sl : col) {
 				if (sl.y != bottom) continue;
 				left = Math.min(left, sl.x);
 				right = Math.max(right, sl.x + 16);
@@ -332,9 +368,7 @@ final class Experiments {
 				p.fill(x - 1, y - 1, x + lw + 1, y + 9, 0xC0000000);
 				for (int step : l) {
 					String t = String.valueOf(step);
-					int col = watching ? (step == c.seq.size() ? 0xFF55FFFF : 0xFFFFFFFF)
-							: step <= c.done ? 0xFF777777 : step == c.done + 1 ? 0xFF55FF55 : 0xFFFFFFFF;
-					p.text(t, x, y, col);
+					p.text(t, x, y, step <= c.done ? 0xFF777777 : step == c.done + 1 ? 0xFF55FF55 : 0xFFFFFFFF);
 					x += w(t) + 3;
 				}
 				y += 10;

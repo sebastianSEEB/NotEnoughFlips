@@ -20,34 +20,55 @@ class ExperimentsTest {
 	@Test
 	void chronomatronFollowsTheFlashes() {
 		Experiments.Chrono c = new Experiments.Chrono();
-		Set<Integer> red = Set.of(10, 19), blue = Set.of(12, 21);
-		// round 2: red, red again, then blue; frames repeat while a colour stays lit
-		c.watch(red); c.watch(red); c.watch(Set.of()); c.watch(red); c.watch(Set.of()); c.watch(blue); c.watch(Set.of());
+		// round 3: red, red again, then blue; frames repeat while a colour stays lit
+		c.watch("red"); c.watch("red"); c.watch(null); c.watch("red"); c.watch(null); c.watch("blue"); c.watch(null);
 		c.yourTurn();
-		assertEquals(3, c.seq.size(), "the same colour twice is two steps");
-		assertEquals(red, c.next(0));
-		c.clicked(19);
-		assertEquals(red, c.next(0), "second red");
-		c.clicked(10);
-		assertEquals(blue, c.next(0));
-		c.clicked(30);
-		assertEquals(blue, c.next(0), "a wrong square doesn't move on");
-		// next round replays from scratch
-		c.watch(blue);
-		assertEquals(1, c.seq.size());
-		assertEquals(0, c.done);
+		assertEquals(java.util.List.of("red", "red", "blue"), c.seq, "the same colour twice is two steps");
+		assertEquals("red", c.next());
+		c.clicked("red");
+		assertEquals("red", c.next(), "second red");
+		c.clicked("red");
+		assertEquals("blue", c.next());
+		c.clicked("green");
+		assertEquals("blue", c.next(), "a wrong colour doesn't move on");
+		c.clicked("blue");
+		// round 4 replays from step 1 and adds one
+		for (String col : new String[]{"red", "red", "blue", "lime"}) { c.watch(col); c.watch(null); }
+		c.yourTurn();
+		assertEquals(java.util.List.of("red", "red", "blue", "lime"), c.seq);
+		assertEquals(0, c.done, "a new round starts at step 1");
+	}
+
+	@Test
+	void chronomatronReplayFixesAMisreadStep() {
+		Experiments.Chrono c = new Experiments.Chrono();
+		for (String col : new String[]{"red", "pink"}) { c.watch(col); c.watch(null); }    // "pink" was a misread
+		c.yourTurn();
+		for (String col : new String[]{"red", "blue", "lime"}) { c.watch(col); c.watch(null); }
+		c.yourTurn();
+		assertEquals(java.util.List.of("red", "blue", "lime"), c.seq);
+	}
+
+	@Test
+	void chronomatronColours() {
+		assertEquals("red", Experiments.colour("minecraft:red_terracotta"));
+		assertEquals("light_blue", Experiments.colour("minecraft:light_blue_stained_glass"));
+		assertEquals("lime", Experiments.colour("minecraft:lime_stained_glass_pane"));
+		assertEquals(null, Experiments.colour("minecraft:clock"));
+		assertEquals(null, Experiments.litNow(Set.of(), "red"));
+		assertEquals("blue", Experiments.litNow(Set.of("red", "blue"), "red"), "mid-change: the new colour wins");
+		assertEquals("red", Experiments.litNow(Set.of("red"), "red"));
 	}
 
 	@Test
 	void chronomatronTabListsStepsPerColour() {
 		Experiments.Chrono c = new Experiments.Chrono();
-		Set<Integer> red = Set.of(10, 19), blue = Set.of(12, 21), green = Set.of(14, 23);
-		for (Set<Integer> s : java.util.List.of(red, blue, red, green, red)) { c.watch(s); c.watch(Set.of()); }
+		for (String s : java.util.List.of("red", "blue", "red", "green", "red")) { c.watch(s); c.watch(null); }
 		var tab = c.tab();
-		assertEquals(java.util.List.of(1, 3, 5), tab.get(red));
-		assertEquals(java.util.List.of(2), tab.get(blue));
-		assertEquals(java.util.List.of(4), tab.get(green));
-		assertEquals(java.util.List.of(red, blue, green), new java.util.ArrayList<>(tab.keySet()), "strings in first-played order");
+		assertEquals(java.util.List.of(1, 3, 5), tab.get("red"));
+		assertEquals(java.util.List.of(2), tab.get("blue"));
+		assertEquals(java.util.List.of(4), tab.get("green"));
+		assertEquals(java.util.List.of("red", "blue", "green"), new java.util.ArrayList<>(tab.keySet()), "colours in first-played order");
 	}
 
 	@Test
