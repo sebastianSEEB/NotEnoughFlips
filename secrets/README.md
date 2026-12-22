@@ -73,8 +73,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
   aren't counted.
 - Master Mode: every helper works on Master floors too. S+ there needs every secret, so the secret waypoints keep
   going until 100%; the Floor 7 helpers work in M7.
-- Highlights: starred mobs (the ✯ on their name tag) get an orange outline, secret bats a pink one, and the Wither
-  and Blood Keys an aqua marker, through walls. They only draw; `/nefsecrets highlights` turns them off.
+- Key marker: the Wither and Blood Keys get an aqua marker so you can spot them. `/nefsecrets highlights` turns it off.
 - Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
 
 ## Commands
@@ -83,7 +82,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
 - `/nefsecrets off` / `on` - hide or show the waypoints
 - `/nefsecrets all` - toggle between the next step only and every secret in the room
 - `/nefsecrets puzzles` - puzzle helpers on/off
-- `/nefsecrets highlights` - starred mob, bat and key highlights on/off
+- `/nefsecrets highlights` - Wither/Blood Key marker on/off
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 

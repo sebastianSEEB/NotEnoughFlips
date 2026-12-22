@@ -58,7 +58,7 @@ public final class NefSecrets implements ClientModInitializer {
 				Puzzles.tick(mc);
 				Devices.tick(mc);
 				Livid.tick(mc);
-				if (ticks % 5 == 0) Highlights.tick(mc);
+				if (ticks % 10 == 0) Highlights.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -132,7 +132,7 @@ public final class NefSecrets implements ClientModInitializer {
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("highlights").executes(ctx -> {
 							Highlights.enabled = !Highlights.enabled;
-							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Starred mob, bat and key highlights "
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Wither/Blood Key marker "
 									+ (Highlights.enabled ? "on." : "off.")));
 							return 1;
 						}))

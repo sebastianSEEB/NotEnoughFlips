@@ -1,6 +1,7 @@
 package dev.nefsecrets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,18 +9,11 @@ import org.junit.jupiter.api.Test;
 
 class HighlightsTest {
 	@Test
-	void nameTags() {
-		assertEquals("starred", Highlights.kind("§6✯ §cZombie Commander §a120k§c❤"));
-		assertEquals("key", Highlights.kind("Wither Key"));
-		assertEquals("key", Highlights.kind("§cBlood Key"));
-		assertNull(Highlights.kind("Zombie Soldier 30k❤"));
-		assertNull(Highlights.kind(null));
-	}
-
-	@Test
-	void tagBelongsToTheMobRightUnderIt() {
-		assertEquals(1, Highlights.owner(new double[]{68.0, 69.5, 67.0}));
-		assertEquals(-1, Highlights.owner(new double[0]));
+	void keys() {
+		assertTrue(Highlights.isKey("Wither Key"));
+		assertTrue(Highlights.isKey("§cBlood Key"));
+		assertFalse(Highlights.isKey("§6✯ §cZombie Commander §a120k§c❤"));
+		assertFalse(Highlights.isKey(null));
 	}
 
 	@Test

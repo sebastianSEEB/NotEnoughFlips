@@ -38,40 +38,31 @@ record View(Paint p, Minecraft mc, double[] cam, double yaw, double pitch, doubl
 		p.text(label, cx - lw / 2, y, col);
 	}
 
-	/** A dotted line between two world points (the parts behind you are skipped). */
+	/**
+	 * A dotted line between two world points. A straight line stays straight on screen, so when both ends are in front
+	 * of the camera only the ends are projected and the dots are spaced in screen pixels; otherwise it falls back to
+	 * projecting a few points along it and skips the ones behind you.
+	 */
 	void line(double[] a, double[] b, int col) {
+		double[] sa = at(a[0], a[1], a[2]), sb = at(b[0], b[1], b[2]);
+		if (sa[2] > 0.05 && sb[2] > 0.05) {
+			if (Math.max(sa[0], sb[0]) < 0 || Math.min(sa[0], sb[0]) > w || Math.max(sa[1], sb[1]) < 0 || Math.min(sa[1], sb[1]) > h) return;
+			int steps = (int) Math.min(80, Math.max(1, Math.hypot(sb[0] - sa[0], sb[1] - sa[1]) / 4));
+			for (int i = 0; i <= steps; i++) {
+				double t = (double) i / steps;
+				int sx = (int) (sa[0] + (sb[0] - sa[0]) * t), sy = (int) (sa[1] + (sb[1] - sa[1]) * t);
+				if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) p.fill(sx - 1, sy - 1, sx + 2, sy + 2, col);
+			}
+			return;
+		}
 		double d = Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1]) + sq(b[2] - a[2]));
-		int steps = Math.max(2, Math.min(120, (int) (d * 3)));
+		int steps = Math.max(2, Math.min(40, (int) d));
 		for (int i = 0; i <= steps; i++) {
 			double t = (double) i / steps;
 			double[] sp = at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 			if (!onScreen(sp)) continue;
 			int sx = (int) sp[0], sy = (int) sp[1];
 			p.fill(sx - 1, sy - 1, sx + 2, sy + 2, col);
-		}
-	}
-
-	/** The outline of a world box (an entity's hitbox), drawn edge by edge in screen space. */
-	void box(double x1, double y1, double z1, double x2, double y2, double z2, int col) {
-		double[][] c = new double[8][];
-		for (int i = 0; i < 8; i++)
-			c[i] = at((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? z1 : z2);
-		for (int i = 0; i < 8; i++)
-			for (int bit = 1; bit < 8; bit <<= 1) {
-				int j = i | bit;
-				if (j == i) continue;
-				edge(c[i], c[j], col);
-			}
-	}
-
-	private void edge(double[] a, double[] b, int col) {
-		if (a[2] <= 0.05 || b[2] <= 0.05) return;                            // behind the camera
-		if (Math.max(a[0], b[0]) < 0 || Math.min(a[0], b[0]) > w || Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > h) return;
-		int steps = (int) Math.min(400, Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])));
-		for (int i = 0; i <= steps; i++) {
-			double t = steps == 0 ? 0 : (double) i / steps;
-			int sx = (int) (a[0] + (b[0] - a[0]) * t), sy = (int) (a[1] + (b[1] - a[1]) * t);
-			p.fill(sx, sy, sx + 1, sy + 1, col);
 		}
 	}
 
