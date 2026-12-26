@@ -59,6 +59,7 @@ public final class NefSecrets implements ClientModInitializer {
 				Devices.tick(mc);
 				Livid.tick(mc);
 				if (ticks % 10 == 0) Highlights.tick(mc);
+				if (ticks % 20 == 0) MetalDetector.tick(mc);
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
 					Waypoints.observe(mc);                                     // what teammates already got
@@ -82,7 +83,11 @@ public final class NefSecrets implements ClientModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
-			if (overlay) return;
+			if (overlay) {
+				MetalDetector.onActionBar(msg.getString());
+				return;
+			}
+			MetalDetector.onChat(msg.getString());
 			Puzzles.onChat(msg);
 			try {
 				Score.onChat(msg.getString());
@@ -128,6 +133,12 @@ public final class NefSecrets implements ClientModInitializer {
 							Waypoints.showAll = !Waypoints.showAll;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] " + (Waypoints.showAll
 									? "Showing every secret in the room." : "Showing only where to go next.")));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("divan").executes(ctx -> {
+							MetalDetector.enabled = !MetalDetector.enabled;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Mines of Divan treasure finder "
+									+ (MetalDetector.enabled ? "on." : "off.")));
 							return 1;
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("highlights").executes(ctx -> {

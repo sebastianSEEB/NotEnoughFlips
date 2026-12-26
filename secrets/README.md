@@ -73,6 +73,10 @@ off. Superboom walls aren't marked for it: those still need TNT.
   aren't counted.
 - Master Mode: every helper works on Master floors too. S+ there needs every secret, so the secret waypoints keep
   going until 100%; the Floor 7 helpers work in M7.
+- Mines of Divan treasure finder (Crystal Hollows): hold the Metal Detector and stand still. Each "TREASURE: x m"
+  reading rules out the chest spots at the wrong distance (the spots are known from the centre of the mines, found
+  from the Keepers' name tags). With a few spots left they're marked; with one left you get a yellow marker and a
+  line to it. You still dig it up yourself. Method and spot list from Skyblocker (LGPL-3.0), credited in the code.
 - Key marker: the Wither and Blood Keys get an aqua marker so you can spot them. `/nefsecrets highlights` turns it off.
 - Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
 
@@ -83,6 +87,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
 - `/nefsecrets all` - toggle between the next step only and every secret in the room
 - `/nefsecrets puzzles` - puzzle helpers on/off
 - `/nefsecrets highlights` - Wither/Blood Key marker on/off
+- `/nefsecrets divan` - Mines of Divan treasure finder on/off
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 

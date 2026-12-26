@@ -56,7 +56,7 @@ class FairySoulsTest {
 		assertEquals("farming_1", FairySouls.islandFor(" The Barn"));
 		assertEquals("mining_3", FairySouls.islandFor("Dwarven Mines"));
 		assertEquals("hub", FairySouls.islandFor("Hub"));
-		assertEquals("mining_1", FairySouls.islandFor("Golemheart"));
+		assertEquals("mining_1", FairySouls.islandFor("Golemforge"));
 	}
 
 	@Test
