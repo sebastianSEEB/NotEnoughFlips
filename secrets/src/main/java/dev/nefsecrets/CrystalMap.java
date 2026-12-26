@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
- * A small map of the Crystal Hollows in a corner (bottom-right unless moved, so it stays clear of NEF's order panels): the four quarters and the Nucleus, an arrow for where you
+ * A small map of the Crystal Hollows in a corner (bottom-left unless moved, so it stays clear of NEF's order panels): the four quarters and the Nucleus, an arrow for where you
  * are and which way you're facing, the zone you're in, and the Mines of Divan treasure once the Metal Detector has it.
  */
 final class CrystalMap {
@@ -17,7 +17,7 @@ final class CrystalMap {
 	static final int MIN = 202, MAX = 823;
 	static final int SIZE = 90;
 	/** Which corner: "tl", "tr", "bl" or "br". */
-	static String corner = "br";
+	static String corner = "bl";
 
 	/** Pure: the map's top-left {x, y} for a corner of a w×h screen (room left for the hotbar and the label). */
 	static int[] origin(String corner, int w, int h) {
