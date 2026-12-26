@@ -79,6 +79,9 @@ off. Superboom walls aren't marked for it: those still need TNT.
   line to it. You still dig it up yourself. Method and spot list from Skyblocker (LGPL-3.0), credited in the code.
 - Crystal Hollows map: a small map in the bottom-left corner (movable) with the four quarters and the Nucleus, an arrow for
   where you are and which way you face, the zone and your x/z under it, and the Metal Detector's treasure once found.
+- Nucleus run helper: next to the Crystal Hollows map, a checklist of the five crystals (from the tab list: missing,
+  found or placed) with where and how to get each one, and a pin on the map in the crystal's colour for each structure
+  you've walked into this lobby (Mines of Divan, Goblin Queen's Den, Khazad-dûm, Lost Precursor City, Jungle Temple).
 - Key marker: the Wither and Blood Keys get an aqua marker so you can spot them. `/nefsecrets highlights` turns it off.
 - Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
 
@@ -90,6 +93,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
 - `/nefsecrets puzzles` - puzzle helpers on/off
 - `/nefsecrets highlights` - Wither/Blood Key marker on/off
 - `/nefsecrets divan` - Mines of Divan treasure finder on/off
+- `/nefsecrets nucleus` - Nucleus run checklist on/off
 - `/nefsecrets chmap` - Crystal Hollows map on/off; `/nefsecrets chmap tl|tr|bl|br` moves it to a corner (bottom-left by default)
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again

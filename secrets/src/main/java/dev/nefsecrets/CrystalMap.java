@@ -77,6 +77,13 @@ final class CrystalMap {
 			int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
 			p.fill(tx - 2, tz - 2, tx + 2, tz + 2, View.YELLOW);
 		}
+		for (String[] c : Nucleus.CRYSTALS) {                                         // structures you've been in this lobby
+			int[] pin = Nucleus.pins.get(c[0]);
+			if (pin == null || Nucleus.state.get(c[0]) == Nucleus.State.PLACED) continue;
+			int qx = x0 + toMap(pin[0], s), qz = y0 + toMap(pin[1], s);
+			p.fill(qx - 3, qz - 3, qx + 3, qz + 3, 0xFF000000);
+			p.fill(qx - 2, qz - 2, qx + 2, qz + 2, (int) Long.parseLong(c[3], 16));
+		}
 		double px = mc.player.getX(), pz = mc.player.getZ();
 		int mx = x0 + toMap(px, s), mz = y0 + toMap(pz, s);
 		double yaw = Math.toRadians(mc.player.getYRot());
@@ -87,9 +94,11 @@ final class CrystalMap {
 		}
 		p.fill(mx - 2, mz - 2, mx + 2, mz + 2, 0xFF000000);
 		p.fill(mx - 1, mz - 1, mx + 1, mz + 1, View.WHITE);
-		String where = zone(px, mc.player.getY(), pz) + "  " + (int) px + ", " + (int) pz;
+		String where = (Nucleus.area.isEmpty() ? zone(px, mc.player.getY(), pz) : Nucleus.area) + "  " + (int) px + ", " + (int) pz;
 		int tw = mc.font.width(where);
 		p.fill(x0 + s - tw - 2, y0 + s + 3, x0 + s + 2, y0 + s + 14, 0xD0000000);
 		p.text(where, x0 + s - tw, y0 + s + 4, View.WHITE);
+		boolean right = corner.endsWith("r");
+		Nucleus.paint(p, right ? x0 - 8 : x0 + s + 8, y0 + s, right);
 	}
 }
