@@ -77,6 +77,8 @@ off. Superboom walls aren't marked for it: those still need TNT.
   reading rules out the chest spots at the wrong distance (the spots are known from the centre of the mines, found
   from the Keepers' name tags). With a few spots left they're marked; with one left you get a yellow marker and a
   line to it. You still dig it up yourself. Method and spot list from Skyblocker (LGPL-3.0), credited in the code.
+- Crystal Hollows map: a small map in the top-right corner with the four quarters and the Nucleus, an arrow for
+  where you are and which way you face, the zone and your x/z under it, and the Metal Detector's treasure once found.
 - Key marker: the Wither and Blood Keys get an aqua marker so you can spot them. `/nefsecrets highlights` turns it off.
 - Livid (F5 and M5): once the blindness wears off, says which Livid is the real one and marks it.
 
@@ -88,6 +90,7 @@ off. Superboom walls aren't marked for it: those still need TNT.
 - `/nefsecrets puzzles` - puzzle helpers on/off
 - `/nefsecrets highlights` - Wither/Blood Key marker on/off
 - `/nefsecrets divan` - Mines of Divan treasure finder on/off
+- `/nefsecrets chmap` - Crystal Hollows map on/off
 - `/nefsecrets rescan` - work out the current room again
 - `/nefsecrets reset` - show every secret again
 
