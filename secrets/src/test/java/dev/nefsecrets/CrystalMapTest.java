@@ -14,6 +14,12 @@ class CrystalMapTest {
 	}
 
 	@Test
+	void corners() {
+		org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{960 - 96, 540 - 160}, CrystalMap.origin("br", 960, 540));
+		org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{6, 8}, CrystalMap.origin("tl", 960, 540));
+	}
+
+	@Test
 	void zones() {
 		assertEquals("Jungle", CrystalMap.zone(300, 120, 300));
 		assertEquals("Mithril Deposits", CrystalMap.zone(700, 120, 300));

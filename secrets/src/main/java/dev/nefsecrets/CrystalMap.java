@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
- * A small map of the Crystal Hollows in the top-right corner: the four quarters and the Nucleus, an arrow for where you
+ * A small map of the Crystal Hollows in a corner (bottom-right unless moved, so it stays clear of NEF's order panels): the four quarters and the Nucleus, an arrow for where you
  * are and which way you're facing, the zone you're in, and the Mines of Divan treasure once the Metal Detector has it.
  */
 final class CrystalMap {
@@ -16,6 +16,16 @@ final class CrystalMap {
 	/** The Crystal Hollows run from 202 to 823 on x and z. */
 	static final int MIN = 202, MAX = 823;
 	static final int SIZE = 90;
+	/** Which corner: "tl", "tr", "bl" or "br". */
+	static String corner = "br";
+
+	/** Pure: the map's top-left {x, y} for a corner of a w×h screen (room left for the hotbar and the label). */
+	static int[] origin(String corner, int w, int h) {
+		boolean right = corner.endsWith("r"), bottom = corner.startsWith("b");
+		int x = right ? w - SIZE - 6 : 6;
+		int y = bottom ? h - SIZE - 70 : 8;
+		return new int[]{x, y};
+	}
 
 	/** The four quarters, {name, argb}: north-west, north-east, south-west, south-east. */
 	static final Object[][] ZONES = {{"Jungle", 0xC0207A2E}, {"Mithril Deposits", 0xC0207A7A}, {"Goblin Holdout", 0xC07A5A20},
@@ -53,7 +63,8 @@ final class CrystalMap {
 	static void paint(Paint p, int w, int h) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!enabled || !inHollows || mc.player == null) return;
-		int s = SIZE, x0 = w - s - 6, y0 = 40, half = s / 2;
+		int[] o = origin(corner, w, h);
+		int s = SIZE, x0 = o[0], y0 = o[1], half = s / 2;
 		p.fill(x0 - 2, y0 - 2, x0 + s + 2, y0 + s + 2, 0xD0000000);
 		for (int i = 0; i < 4; i++) {
 			int qx = x0 + (i % 2) * half, qy = y0 + (i / 2) * half;

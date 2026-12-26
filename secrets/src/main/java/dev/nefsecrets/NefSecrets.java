@@ -143,7 +143,31 @@ public final class NefSecrets implements ClientModInitializer {
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Crystal Hollows map "
 									+ (CrystalMap.enabled ? "on." : "off.")));
 							return 1;
-						}))
+						})
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("tl").executes(ctx -> {
+									CrystalMap.corner = "tl";
+									CrystalMap.enabled = true;
+									ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Crystal Hollows map moved to the top-left corner."));
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("tr").executes(ctx -> {
+									CrystalMap.corner = "tr";
+									CrystalMap.enabled = true;
+									ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Crystal Hollows map moved to the top-right corner."));
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("bl").executes(ctx -> {
+									CrystalMap.corner = "bl";
+									CrystalMap.enabled = true;
+									ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Crystal Hollows map moved to the bottom-left corner."));
+									return 1;
+								}))
+								.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("br").executes(ctx -> {
+									CrystalMap.corner = "br";
+									CrystalMap.enabled = true;
+									ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Crystal Hollows map moved to the bottom-right corner."));
+									return 1;
+								})))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("divan").executes(ctx -> {
 							MetalDetector.enabled = !MetalDetector.enabled;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Mines of Divan treasure finder "
