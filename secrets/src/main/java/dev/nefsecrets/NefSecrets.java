@@ -63,6 +63,7 @@ public final class NefSecrets implements ClientModInitializer {
 					MetalDetector.tick(mc);
 					CrystalMap.tick(mc);
 					Nucleus.tick(mc);
+					PowderChest.tick(mc);
 				}
 				if (++ticks % 10 == 0) {
 					Scan.tick(mc);
@@ -173,6 +174,12 @@ public final class NefSecrets implements ClientModInitializer {
 							Nucleus.enabled = !Nucleus.enabled;
 							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Nucleus run checklist "
 									+ (Nucleus.enabled ? "on." : "off.")));
+							return 1;
+						}))
+						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("chests").executes(ctx -> {
+							PowderChest.enabled = !PowderChest.enabled;
+							ctx.getSource().sendFeedback(Component.literal("[NEF Secrets] Powder chest lock marker "
+									+ (PowderChest.enabled ? "on." : "off.")));
 							return 1;
 						}))
 						.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("divan").executes(ctx -> {

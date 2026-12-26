@@ -101,6 +101,10 @@ final class MetalDetector {
 		return clean.isEmpty() ? spots : clean;
 	}
 
+	static List<Integer> misses() {
+		return misses;
+	}
+
 	/** The treasure spot (block above the chest) once only one fits, else null. */
 	static int[] treasure() {
 		List<int[]> b = best(possible, misses);

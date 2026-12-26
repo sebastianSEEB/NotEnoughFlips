@@ -256,6 +256,7 @@ final class Devices {
 		View hv = new View(p, mc, Waypoints.camera(mc), mc.player.getYRot(), mc.player.getXRot(), mc.options.fov().get(), w, h);
 		Highlights.paint(hv);
 		MetalDetector.paint(p, hv);
+		PowderChest.paint(p, hv);
 		CrystalMap.paint(p, w, h);
 		String line = status != null ? status : Livid.status();
 		if (line == null) return;

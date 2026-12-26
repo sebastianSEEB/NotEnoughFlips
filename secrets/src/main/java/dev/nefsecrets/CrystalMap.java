@@ -72,6 +72,16 @@ final class CrystalMap {
 		}
 		int n = toMap(473, s), n2 = toMap(553, s);                                     // the Nucleus in the middle
 		p.fill(x0 + n, y0 + n, x0 + n2, y0 + n2, 0xE0B060C0);
+		java.util.List<int[]> maybe = MetalDetector.best(MetalDetector.possible, MetalDetector.misses());
+		if (maybe.size() > 1 && maybe.size() <= 8)                                    // spots the Metal Detector hasn't ruled out
+			for (int[] t : maybe) {
+				int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
+				p.fill(tx - 1, tz - 1, tx + 1, tz + 1, View.WHITE);
+			}
+		for (int[] t : PowderChest.recent()) {                                        // powder chests found lately
+			int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
+			p.fill(tx - 1, tz - 1, tx + 2, tz + 2, View.ORANGE);
+		}
 		for (int[] t : MetalDetector.chestsSeen) {                                    // chests the game shows
 			int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
 			p.fill(tx - 2, tz - 2, tx + 2, tz + 2, View.GREEN);
