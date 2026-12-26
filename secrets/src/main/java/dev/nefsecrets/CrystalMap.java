@@ -72,8 +72,12 @@ final class CrystalMap {
 		}
 		int n = toMap(473, s), n2 = toMap(553, s);                                     // the Nucleus in the middle
 		p.fill(x0 + n, y0 + n, x0 + n2, y0 + n2, 0xE0B060C0);
-		if (MetalDetector.possible.size() == 1) {                                     // the treasure, once it's known
-			int[] t = MetalDetector.possible.get(0);
+		for (int[] t : MetalDetector.chestsSeen) {                                    // chests the game shows
+			int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
+			p.fill(tx - 2, tz - 2, tx + 2, tz + 2, View.GREEN);
+		}
+		if (MetalDetector.treasure() != null) {                                       // the treasure, once it's known
+			int[] t = MetalDetector.treasure();
 			int tx = x0 + toMap(t[0], s), tz = y0 + toMap(t[2], s);
 			p.fill(tx - 2, tz - 2, tx + 2, tz + 2, View.YELLOW);
 		}

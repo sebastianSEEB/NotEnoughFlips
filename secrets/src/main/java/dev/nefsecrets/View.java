@@ -66,6 +66,18 @@ record View(Paint p, Minecraft mc, double[] cam, double yaw, double pitch, doubl
 		}
 	}
 
+	/** Outline of one block (its 12 edges), with a label above it. */
+	void block(int x, int y, int z, int col, String label) {
+		double[][] c = new double[8][];
+		for (int i = 0; i < 8; i++) c[i] = new double[]{x + (i & 1), y + ((i >> 1) & 1), z + ((i >> 2) & 1)};
+		for (int i = 0; i < 8; i++)
+			for (int bit = 1; bit < 8; bit <<= 1) {
+				int j = i | bit;
+				if (j != i) line(c[i], c[j], col);
+			}
+		if (label != null) label(x + 0.5, y + 1.4, z + 0.5, label, col);
+	}
+
 	private static double sq(double v) {
 		return v * v;
 	}

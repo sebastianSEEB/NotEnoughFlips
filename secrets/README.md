@@ -73,10 +73,12 @@ off. Superboom walls aren't marked for it: those still need TNT.
   aren't counted.
 - Master Mode: every helper works on Master floors too. S+ there needs every secret, so the secret waypoints keep
   going until 100%; the Floor 7 helpers work in M7.
-- Mines of Divan treasure finder (Crystal Hollows): hold the Metal Detector and stand still. Each "TREASURE: x m"
-  reading rules out the chest spots at the wrong distance (the spots are known from the centre of the mines, found
-  from the Keepers' name tags). With a few spots left they're marked; with one left you get a yellow marker and a
-  line to it. You still dig it up yourself. Method and spot list from Skyblocker (LGPL-3.0), credited in the code.
+- Mines of Divan treasure finder (Crystal Hollows): any chest the game shows at one of the 42 known chest spots is
+  outlined green straight away, several at once. Otherwise hold the Metal Detector and stand still: each
+  "TREASURE: x m" reading rules out the spots at the wrong distance (a spot is only dropped after two readings
+  disagree, so one laggy reading can't lose it), and it suggests which way to step so the next reading splits the
+  rest. Up to 8 spots get a white block outline; the last one a yellow outline and a line to it. You still dig it
+  up yourself. Method and spot list from Skyblocker (LGPL-3.0), credited in the code.
 - Crystal Hollows map: a small map in the bottom-left corner (movable) with the four quarters and the Nucleus, an arrow for
   where you are and which way you face, the zone and your x/z under it, and the Metal Detector's treasure once found.
 - Nucleus run helper: next to the Crystal Hollows map, a checklist of the five crystals (from the tab list: missing,
